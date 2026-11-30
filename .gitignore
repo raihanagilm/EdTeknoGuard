@@ -7,7 +7,8 @@
 *service-account*.json
 firebase-service-account.json
 .kilo/
-.github
+# .github dikecualikan dari ignore agar GitHub Actions workflows bisa di-track
+# .github
 
 # Python
 __pycache__/
