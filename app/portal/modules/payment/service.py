@@ -14,6 +14,7 @@ Dua aturan yang dipegang di sini:
 2. Batas 120 request per menit berlaku untuk SELURUH portal, bukan per pelanggan.
    Karena itu seluruh pembacaan lewat satu pintu dan di-dedupe.
 """
+import json
 import logging
 import threading
 import time
@@ -23,11 +24,12 @@ from app.services.network_bill_service import NetworkBillService
 
 logger = logging.getLogger("portal_payment_service")
 
-# Umur dedupe pembacaan. Cukup pendek agar pelanggan yang menekan "Saya sudah
+# Umur dedupe pembacaan live. Cukup pendek agar pelanggan yang menekan "Saya sudah
 # bayar" tetap melihat perubahan pada percobaan berikutnya (polling 10 detik),
 # cukup panjang agar banyak warga yang membuka halaman serentak tidak menembus
 # batas 120 request per menit.
 _CACHE_TTL_SECONDS = 8
+_DB_CACHE_TTL_SECONDS = 300  # 5 menit cache DB lokal untuk meredam lonjakan 1000+ user
 
 # Kode kanal Faspay -> nama bank ringkas untuk kunci logo di frontend.
 # Kode di luar tabel ini tetap WAJIB dirender memakai label `bank` dari API.
@@ -70,6 +72,47 @@ def _cached(key: str, fetcher) -> Dict[str, Any]:
 
 
 class PaymentService:
+
+    # ── Cache DB Lokal (billing_cache_json) ──────────────────────────────
+
+    @staticmethod
+    def _load_db_cache(pelanggan) -> Dict[str, Any]:
+        raw = getattr(pelanggan, "billing_cache_json", None) if pelanggan else None
+        if not raw or not isinstance(raw, str):
+            return {}
+        try:
+            parsed = json.loads(raw)
+            return parsed if isinstance(parsed, dict) else {}
+        except Exception:
+            return {}
+
+    @staticmethod
+    def _is_db_cache_fresh(entry: Optional[Dict[str, Any]], ttl_seconds: int = _DB_CACHE_TTL_SECONDS) -> bool:
+        if not isinstance(entry, dict):
+            return False
+        ts = entry.get("ts")
+        if not isinstance(ts, (int, float)):
+            return False
+        return (time.time() - ts) < ttl_seconds
+
+    @classmethod
+    def _save_db_cache(cls, pelanggan, db, section: str, payload: Dict[str, Any]) -> None:
+        if not pelanggan or db is None or not hasattr(pelanggan, "billing_cache_json"):
+            return
+        try:
+            cache = cls._load_db_cache(pelanggan)
+            cache[section] = {
+                "ts": time.time(),
+                "data": payload,
+            }
+            pelanggan.billing_cache_json = json.dumps(cache, ensure_ascii=False)
+            db.commit()
+        except Exception as exc:
+            logger.debug(f"[PaymentService] Gagal simpan billing_cache_json ({section}): {exc}")
+            try:
+                db.rollback()
+            except Exception:
+                pass
 
     # ── Identitas pelanggan di Network Bill ──────────────────────────────
 
@@ -231,18 +274,12 @@ class PaymentService:
         }
 
     @classmethod
-    def build_billing_page(cls, pelanggan) -> Dict[str, Any]:
+    def build_billing_page(cls, pelanggan, db=None, force_live: bool = False) -> Dict[str, Any]:
         """
         Satu jawaban untuk halaman Tagihan: daftar tagihan belum lunas, kartu
-        bayar `next_bill`, dan kanal bank. Keadaan VA dibedakan secara eksplisit
-        supaya frontend tidak perlu menerka:
-
-        - `not_linked`  : pelanggan belum tertaut Network Bill (Lengkapi Data belum dijalankan)
-        - `inactive`    : status 404, pembayaran VA belum aktif di PoP itu
-        - `not_issued`  : channels [] , nomor VA pelanggan belum diterbitkan admin
-        - `no_bill`     : next_bill null, tidak ada tagihan yang bisa dibayar
-        - `payable`     : kartu bayar siap tampil
-        - `error`       : gangguan pembacaan (termasuk 429)
+        bayar `next_bill`, dan kanal bank. Menggunakan DB cache lokal terlebih dahulu
+        (TTL 5 menit) agar akses massal ribuan pelanggan tidak menembus limit 120 req/menit
+        Network Bill, dengan fallback stale cache bila API eksternal sibuk/429.
         """
         ident = cls.resolve_identity(pelanggan)
         billing_mode = NetworkBillService.normalize_billing_mode(getattr(pelanggan, "billing_mode", None)) if pelanggan else None
@@ -255,11 +292,18 @@ class PaymentService:
                 "unpaid": [], "next_bill": None, "channels": [], "other_unpaid": [],
             }
 
+        db_cache = cls._load_db_cache(pelanggan)
+        cached_entry = db_cache.get("billing_page")
+        if not force_live and cls._is_db_cache_fresh(cached_entry) and isinstance(cached_entry.get("data"), dict):
+            return {**cached_entry["data"], "billing_mode": billing_mode}
+
         pop, cid = ident
         inv_res = cls.read_invoices(pop, cid, status="unpaid", limit=120)
         va_res = cls.read_virtual_account(pop, cid)
 
         if not inv_res.get("ok") and inv_res.get("status") != 404:
+            if isinstance(cached_entry, dict) and isinstance(cached_entry.get("data"), dict):
+                return {**cached_entry["data"], "billing_mode": billing_mode, "stale": True}
             return {
                 "ok": False,
                 "va_state": "error",
@@ -329,7 +373,7 @@ class PaymentService:
         else:
             other_unpaid = []
 
-        return {
+        result = {
             "ok": True,
             "va_state": va_state,
             "billing_mode": billing_mode,
@@ -341,6 +385,11 @@ class PaymentService:
             "channels": channels,
             "other_unpaid": other_unpaid,
         }
+        if va_state != "error":
+            cls._save_db_cache(pelanggan, db, "billing_page", result)
+        elif isinstance(cached_entry, dict) and isinstance(cached_entry.get("data"), dict):
+            return {**cached_entry["data"], "billing_mode": billing_mode, "stale": True}
+        return result
 
     @staticmethod
     def shape_payment(raw: Dict[str, Any]) -> Dict[str, Any]:
@@ -388,25 +437,42 @@ class PaymentService:
         }
 
     @classmethod
-    def build_history(cls, pelanggan, limit: int = 24) -> Dict[str, Any]:
+    def build_history(cls, pelanggan, limit: int = 24, db=None, force_live: bool = False) -> Dict[str, Any]:
         ident = cls.resolve_identity(pelanggan)
         if not ident:
             return {"ok": True, "linked": False, "invoices": []}
 
+        db_cache = cls._load_db_cache(pelanggan)
+        cached_entry = db_cache.get("history")
+        if (
+            not force_live
+            and cls._is_db_cache_fresh(cached_entry)
+            and isinstance(cached_entry.get("data"), dict)
+            and isinstance(cached_entry["data"].get("invoices"), list)
+        ):
+            cached_invoices = cached_entry["data"]["invoices"]
+            if len(cached_invoices) >= limit or cached_entry["data"].get("limit_fetched", 24) >= limit:
+                return {"ok": True, "linked": True, "invoices": cached_invoices[:limit]}
+
         pop, cid = ident
+        fetch_limit = max(limit, 24)
         # 1. Coba baca dari endpoint payments terbaru (urut tanggal bayar)
-        pay_res = cls.read_payments(pop, cid, limit=limit)
+        pay_res = cls.read_payments(pop, cid, limit=fetch_limit)
         if pay_res.get("ok"):
             raw_payments = pay_res.get("data") or []
+            shaped_list = [cls.shape_payment(p) for p in raw_payments]
+            cls._save_db_cache(pelanggan, db, "history", {"invoices": shaped_list, "limit_fetched": fetch_limit})
             return {
                 "ok": True,
                 "linked": True,
-                "invoices": [cls.shape_payment(p) for p in raw_payments],
+                "invoices": shaped_list[:limit],
             }
 
         # 2. Fallback mulus ke /invoices?status=paid jika endpoint /payments belum aktif di PoP / versi lama
-        res = cls.read_invoices(pop, cid, status="paid", limit=limit)
+        res = cls.read_invoices(pop, cid, status="paid", limit=fetch_limit)
         if not res.get("ok"):
+            if isinstance(cached_entry, dict) and isinstance(cached_entry.get("data"), dict):
+                return {"ok": True, "linked": True, "stale": True, "invoices": (cached_entry["data"].get("invoices") or [])[:limit]}
             return {
                 "ok": False, "linked": True, "invoices": [],
                 "status": res.get("status"),
@@ -414,14 +480,16 @@ class PaymentService:
                 "message": res.get("message") or "Gagal membaca riwayat pembayaran.",
             }
 
+        shaped_invoices = [cls.shape_invoice(r) for r in (res.get("data") or [])]
+        cls._save_db_cache(pelanggan, db, "history", {"invoices": shaped_invoices, "limit_fetched": fetch_limit})
         return {
             "ok": True,
             "linked": True,
-            "invoices": [cls.shape_invoice(r) for r in (res.get("data") or [])],
+            "invoices": shaped_invoices[:limit],
         }
 
     @classmethod
-    def check_after_payment(cls, pelanggan, known_invoice_id: Optional[int]) -> Dict[str, Any]:
+    def check_after_payment(cls, pelanggan, known_invoice_id: Optional[int], db=None) -> Dict[str, Any]:
         """
         Satu kali pemeriksaan untuk layar "Saya sudah bayar".
 
@@ -471,5 +539,19 @@ class PaymentService:
             # Lunas belum berarti internet menyala: entri isolir di router dibuka
             # petugas, bukan oleh pelunasan ini.
             result["router_isolated"] = cls.read_router_isolated(pop, cid)
+            # Perbarui status lokal & kosongkan cache DB agar menu Bayar langsung menampilkan status terbaru
+            if pelanggan is not None and db is not None and hasattr(pelanggan, "billing_cache_json"):
+                try:
+                    if current_id is None and hasattr(pelanggan, "status_pembayaran"):
+                        pelanggan.status_pembayaran = "LUNAS"
+                        pelanggan.total_tagihan = 0
+                        pelanggan.is_overdue = False
+                    pelanggan.billing_cache_json = None
+                    db.commit()
+                except Exception:
+                    try:
+                        db.rollback()
+                    except Exception:
+                        pass
 
         return result

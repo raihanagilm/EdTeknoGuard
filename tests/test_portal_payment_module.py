@@ -322,5 +322,78 @@ class TestPaymentRoutesProtected(unittest.TestCase):
             self.assertFalse(r.json().get("authenticated", True))
 
 
+class TestPaymentDbFirstCache(unittest.TestCase):
+    """Pembacaan DB-first (billing_cache_json) agar ribuan user tidak menembus limit 120 req/menit."""
+
+    def setUp(self):
+        payment_service._cache.clear()
+
+    def test_db_cache_fresh_tidak_memanggil_network_bill(self):
+        import json, time
+        cached_payload = {
+            "billing_page": {
+                "ts": time.time(),
+                "data": {
+                    "ok": True,
+                    "va_state": "payable",
+                    "unpaid": [{"id": 501, "total": 150000}],
+                    "unpaid_count": 1,
+                    "unpaid_total": 150000,
+                    "next_bill": {"invoice_id": 501, "total": 150000},
+                    "channels": [{"channel": "802", "va_number": "3718497200000012"}],
+                    "other_unpaid": [],
+                },
+            }
+        }
+        cust = type(
+            "PelangganStub",
+            (),
+            {
+                "kantor": "tengaran",
+                "id_pelanggan": "51",
+                "billing_mode": "pascabayar",
+                "billing_cache_json": json.dumps(cached_payload),
+            },
+        )()
+        with patch.object(payment_service.NetworkBillService, "fetch_invoices") as m_inv, \
+             patch.object(payment_service.NetworkBillService, "fetch_virtual_account") as m_va:
+            res = PaymentService.build_billing_page(cust)
+            self.assertEqual(m_inv.call_count, 0)
+            self.assertEqual(m_va.call_count, 0)
+            self.assertEqual(res["va_state"], "payable")
+            self.assertEqual(res["billing_mode"], "pascabayar")
+
+    def test_force_live_melewati_db_cache_dan_fallback_stale_saat_429(self):
+        import json, time
+        cached_payload = {
+            "billing_page": {
+                "ts": time.time(),
+                "data": {
+                    "ok": True,
+                    "va_state": "payable",
+                    "unpaid": [{"id": 501, "total": 150000}],
+                    "channels": [],
+                    "other_unpaid": [],
+                },
+            }
+        }
+        cust = type(
+            "PelangganStub",
+            (),
+            {
+                "kantor": "tengaran",
+                "id_pelanggan": "51",
+                "billing_mode": "pascabayar",
+                "billing_cache_json": json.dumps(cached_payload),
+            },
+        )()
+        with patch.object(payment_service.NetworkBillService, "fetch_invoices", return_value=gagal(429, "Too Many Attempts.")) as m_inv, \
+             patch.object(payment_service.NetworkBillService, "fetch_virtual_account", return_value=ok(VA_PAYABLE)):
+            res = PaymentService.build_billing_page(cust, force_live=True)
+            self.assertEqual(m_inv.call_count, 1)
+            self.assertTrue(res.get("stale"))
+            self.assertEqual(res["va_state"], "payable")
+
+
 if __name__ == "__main__":
     unittest.main()

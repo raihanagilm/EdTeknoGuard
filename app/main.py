@@ -30,9 +30,16 @@ logger = logging.getLogger("main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"Memulai {settings.APP_NAME}...")
-    # Mulai scheduler background pemantau 5 menit
-    scheduler.start()
+    if settings.RUN_EMBEDDED_SCHEDULER:
+        scheduler.start()
+    else:
+        logger.info("Embedded scheduler dinonaktifkan (mode multi-worker web).")
     yield
+    if settings.RUN_EMBEDDED_SCHEDULER:
+        try:
+            scheduler.shutdown(wait=False)
+        except Exception:
+            pass
     logger.info(f"Menghentikan {settings.APP_NAME}...")
 
 app = FastAPI(

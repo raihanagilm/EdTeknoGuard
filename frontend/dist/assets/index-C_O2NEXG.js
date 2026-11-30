@@ -50344,10 +50344,25 @@ function PortalCustomerApp() {
 	}, []);
 	(0, import_react.useEffect)(() => {
 		if (!isAuthenticated || viewState !== "app") return;
+		let lastFetchAt = Date.now();
 		const interval = setInterval(() => {
+			if (typeof document !== "undefined" && document.hidden) return;
+			lastFetchAt = Date.now();
 			fetchDashboard();
-		}, 15e3);
-		return () => clearInterval(interval);
+		}, 6e4);
+		const handleVisibilityChange = () => {
+			if (typeof document !== "undefined" && !document.hidden) {
+				if (Date.now() - lastFetchAt >= 3e4) {
+					lastFetchAt = Date.now();
+					fetchDashboard();
+				}
+			}
+		};
+		if (typeof document !== "undefined") document.addEventListener("visibilitychange", handleVisibilityChange);
+		return () => {
+			clearInterval(interval);
+			if (typeof document !== "undefined") document.removeEventListener("visibilitychange", handleVisibilityChange);
+		};
 	}, [isAuthenticated, viewState]);
 	const handleLoginSuccess = (custData) => {
 		setIsAuthenticated(true);

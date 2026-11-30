@@ -55,6 +55,7 @@ class TenantDatabaseManager:
         column_specs = [
             ("password_portal", "ALTER TABLE pelanggan ADD COLUMN password_portal VARCHAR(100) NULL;"),
             ("billing_mode", "ALTER TABLE pelanggan ADD COLUMN billing_mode VARCHAR(20) NULL, ADD INDEX ix_pelanggan_billing_mode (billing_mode);"),
+            ("billing_cache_json", "ALTER TABLE pelanggan ADD COLUMN billing_cache_json TEXT NULL;"),
         ]
         with engine.connect() as conn:
             for col_name, alter_sql in column_specs:

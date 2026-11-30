@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     # Threshold & Scheduler
     POLLING_INTERVAL_MINUTES: int = 5
+    RUN_EMBEDDED_SCHEDULER: bool = True
     WARNING_THRESHOLD_DBM: float = -26.0
     CRITICAL_THRESHOLD_DBM: float = -32.0
     ALERT_DEBOUNCE_MINUTES: int = 30

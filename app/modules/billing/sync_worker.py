@@ -285,6 +285,7 @@ class BillingSyncWorker:
                                 pass
 
                 # Cek VA jika belum tersimpan
+                va_res = None
                 if not cust.nomor_va or cust.nomor_va == "-":
                     va_res = NetworkBillService.fetch_virtual_account(pop_slug, nb_id)
                     time.sleep(0.3)
@@ -292,6 +293,98 @@ class BillingSyncWorker:
                         channels = va_res["data"].get("channels") or []
                         if channels and channels[0].get("va_number"):
                             cust.nomor_va = channels[0]["va_number"]
+
+                # Segarkan snapshot billing_page di billing_cache_json bila sudah pernah dimuat
+                # agar pembukaan menu Bayar MyTekno membaca langsung dari DB tanpa hit Network Bill
+                if inv_res.get("ok"):
+                    try:
+                        import json as _json
+                        existing_cache = {}
+                        if cust.billing_cache_json:
+                            parsed = _json.loads(cust.billing_cache_json)
+                            if isinstance(parsed, dict):
+                                existing_cache = parsed
+                        existing_bp = (existing_cache.get("billing_page") or {}).get("data")
+                        if va_res and va_res.get("ok"):
+                            from app.portal.modules.payment.service import PaymentService
+                            raw_invs = sorted(
+                                inv_res.get("data") or [],
+                                key=lambda x: (str(x.get("due_date") or x.get("billing_period") or ""), int(x.get("id") or 0))
+                            )
+                            unpaid_shaped = [PaymentService.shape_invoice(r) for r in raw_invs]
+                            va_data = va_res.get("data") or {}
+                            channels_shaped = [PaymentService.shape_channel(c) for c in (va_data.get("channels") or [])]
+                            raw_next = va_data.get("next_bill")
+                            next_bill = None
+                            if raw_next and channels_shaped:
+                                nb_inv_id = raw_next.get("invoice_id")
+                                detail = next((i for i in unpaid_shaped if i.get("id") == nb_inv_id), None)
+                                next_bill = {
+                                    "invoice_id": nb_inv_id,
+                                    "number": raw_next.get("number") or (detail or {}).get("number") or "",
+                                    "total": raw_next.get("total"),
+                                    "type": (detail or {}).get("type") or "",
+                                    "billing_period": (detail or {}).get("billing_period") or "",
+                                    "due_date": (detail or {}).get("due_date"),
+                                    "overdue": bool((detail or {}).get("overdue")),
+                                    "items": (detail or {}).get("items") or [],
+                                }
+                            va_state = "not_issued" if not channels_shaped else ("no_bill" if not raw_next else "payable")
+                            other_unpaid = [i for i in unpaid_shaped if i.get("id") != next_bill["invoice_id"]] if next_bill else []
+                            existing_cache["billing_page"] = {
+                                "ts": time.time(),
+                                "data": {
+                                    "ok": True,
+                                    "va_state": va_state,
+                                    "billing_mode": getattr(cust, "billing_mode", None),
+                                    "message": None,
+                                    "unpaid": unpaid_shaped,
+                                    "unpaid_count": len(unpaid_shaped),
+                                    "unpaid_total": sum(i.get("total") or 0 for i in unpaid_shaped),
+                                    "next_bill": next_bill,
+                                    "channels": channels_shaped,
+                                    "other_unpaid": other_unpaid,
+                                },
+                            }
+                            cust.billing_cache_json = _json.dumps(existing_cache, ensure_ascii=False)
+                        elif isinstance(existing_bp, dict) and existing_bp.get("channels"):
+                            from app.portal.modules.payment.service import PaymentService
+                            raw_invs = sorted(
+                                inv_res.get("data") or [],
+                                key=lambda x: (str(x.get("due_date") or x.get("billing_period") or ""), int(x.get("id") or 0))
+                            )
+                            unpaid_shaped = [PaymentService.shape_invoice(r) for r in raw_invs]
+                            next_bill = None
+                            if unpaid_shaped:
+                                top = unpaid_shaped[0]
+                                next_bill = {
+                                    "invoice_id": top.get("id"),
+                                    "number": top.get("number") or "",
+                                    "total": top.get("total"),
+                                    "type": top.get("type") or "",
+                                    "billing_period": top.get("billing_period") or "",
+                                    "due_date": top.get("due_date"),
+                                    "overdue": bool(top.get("overdue")),
+                                    "items": top.get("items") or [],
+                                }
+                            va_state = "payable" if next_bill else "no_bill"
+                            other_unpaid = [i for i in unpaid_shaped if i.get("id") != next_bill["invoice_id"]] if next_bill else []
+                            existing_cache["billing_page"] = {
+                                "ts": time.time(),
+                                "data": {
+                                    **existing_bp,
+                                    "billing_mode": getattr(cust, "billing_mode", None),
+                                    "va_state": va_state,
+                                    "unpaid": unpaid_shaped,
+                                    "unpaid_count": len(unpaid_shaped),
+                                    "unpaid_total": sum(i.get("total") or 0 for i in unpaid_shaped),
+                                    "next_bill": next_bill,
+                                    "other_unpaid": other_unpaid,
+                                },
+                            }
+                            cust.billing_cache_json = _json.dumps(existing_cache, ensure_ascii=False)
+                    except Exception:
+                        pass
 
                 cust.last_billing_sync = now
                 db.commit()

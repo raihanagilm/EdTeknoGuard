@@ -37,13 +37,17 @@ def _rate_limited(payload: dict) -> JSONResponse:
 
 @router.get("")
 @router.get("/")
-def portal_tagihan(request: Request, db: Session = Depends(get_portal_db)):
-    """Halaman Tagihan: daftar belum lunas, kartu bayar, dan kanal bank."""
+def portal_tagihan(
+    request: Request,
+    refresh: bool = Query(False, description="Paksa baca live dari Network Bill"),
+    db: Session = Depends(get_portal_db),
+):
+    """Halaman Tagihan: daftar belum lunas, kartu bayar, dan kanal bank (DB-first)."""
     cust, pel = _get_pelanggan(request, db)
     if not cust:
         return JSONResponse(status_code=401, content={"authenticated": False})
 
-    data = PaymentService.build_billing_page(pel)
+    data = PaymentService.build_billing_page(pel, db=db, force_live=refresh)
     if data.get("status") == 429:
         return _rate_limited(data)
     return data
@@ -53,14 +57,15 @@ def portal_tagihan(request: Request, db: Session = Depends(get_portal_db)):
 def portal_riwayat_pembayaran(
     request: Request,
     limit: int = Query(24, ge=1, le=120),
+    refresh: bool = Query(False, description="Paksa baca live dari Network Bill"),
     db: Session = Depends(get_portal_db),
 ):
-    """Riwayat pembayaran yang sudah lunas, termasuk yang dibayar tunai ke petugas."""
+    """Riwayat pembayaran yang sudah lunas, termasuk yang dibayar tunai ke petugas (DB-first)."""
     cust, pel = _get_pelanggan(request, db)
     if not cust:
         return JSONResponse(status_code=401, content={"authenticated": False})
 
-    data = PaymentService.build_history(pel, limit=limit)
+    data = PaymentService.build_history(pel, limit=limit, db=db, force_live=refresh)
     if data.get("status") == 429:
         return _rate_limited(data)
     return data
@@ -73,14 +78,14 @@ def portal_periksa_pembayaran(
     db: Session = Depends(get_portal_db),
 ):
     """
-    Satu kali pemeriksaan sesudah pelanggan menekan "Saya sudah bayar".
+    Satu kali pemeriksaan live sesudah pelanggan menekan "Saya sudah bayar".
     Frontend yang mengatur jeda 10 detik, batas 2 menit, dan berhenti saat 429.
     """
     cust, pel = _get_pelanggan(request, db)
     if not cust:
         return JSONResponse(status_code=401, content={"authenticated": False})
 
-    data = PaymentService.check_after_payment(pel, invoice_id)
+    data = PaymentService.check_after_payment(pel, invoice_id, db=db)
     if data.get("status") == 429:
         return _rate_limited(data)
     return data

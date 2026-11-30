@@ -1,12 +1,17 @@
 # PROGRESS.md — Status Pelacakan Sesi & Keberlanjutan Sistem
 
 ## Current State
-- Last commit: bc54d13
-- Test status: passing (Vite production build `index-BQAFADjA.js` built in 969ms, `oxlint` 0 errors pada `PortalTicketsTab.jsx` & `PortalCustomerApp.jsx`, 20 pytest passed)
-- Active module: Optimasi Perpindahan Tab Bayar & Kendala MyTekno (SWR Cache + Hapus Trigger `activeTab`)
+- Last commit: 1b7bad7
+- Test status: passing (Vite production build `index-C_O2NEXG.js` built in 839ms, `oxlint` 0 errors, 54 pytest passed termasuk `test_portal_payment_module.py`)
+- Active module: Arsitektur DB-First Tagihan MyTekno, Pemisahan Scheduler Worker, & Polling 60s
 - Baseline: Green
 
 ## In Progress
+- Selesai & Terverifikasi (PASS) — Skalabilitas 1.000+ User MyTekno (DB-First Tagihan + Scheduler Terpisah + Polling 60s):
+  - Menambahkan kolom `billing_cache_json` pada [models.py](file:///d:/databaru/Magang/EdTeknoGuard/app/db/models.py) & auto-alter di [tenant_database.py](file:///d:/databaru/Magang/EdTeknoGuard/app/core/tenant_database.py).
+  - Mengubah [PaymentService](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/modules/payment/service.py) & [routes.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/modules/payment/routes.py) menjadi *DB-first* (TTL 5 menit + *fallback* *stale cache* saat `429`), serta menjaga [BillingSyncWorker](file:///d:/databaru/Magang/EdTeknoGuard/app/modules/billing/sync_worker.py) menyegarkan snapshot tagihan di DB lokal.
+  - Memisahkan entrypoint scheduler ke [scheduler_worker.py](file:///d:/databaru/Magang/EdTeknoGuard/app/scheduler_worker.py) (dikontrol `RUN_EMBEDDED_SCHEDULER` di [config.py](file:///d:/databaru/Magang/EdTeknoGuard/app/core/config.py) & [main.py](file:///d:/databaru/Magang/EdTeknoGuard/app/main.py)), menyinkronkan [.env.example](file:///d:/databaru/Magang/EdTeknoGuard/.env.example), dan menyediakan [setup-vps-workers.sh](file:///d:/databaru/Magang/EdTeknoGuard/scripts/setup-vps-workers.sh) untuk mode `--workers 4`.
+  - Menaikkan interval polling Beranda [PortalCustomerApp.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/PortalCustomerApp.jsx) ke 60 detik dengan jeda otomatis saat `document.hidden`.
 - Selesai & Terverifikasi (PASS) — Optimasi Perpindahan Tab Bayar & Kendala MyTekno:
   - Menghapus `activeTab` dari *dependency* `useEffect` `refreshUnreadStatus` di [PortalCustomerApp.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/PortalCustomerApp.jsx) agar perpindahan tab tidak memicu request ganda ke `/portal/api/kendala` dan `/portal/api/pembayaran/riwayat`.
   - Menambahkan cache SWR per `id_pelanggan` di [PortalTicketsTab.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/tickets/PortalTicketsTab.jsx) untuk pemuatan instan saat berpindah ke tab **Kendala** sambil menyegarkan daftar tiket di latar belakang.

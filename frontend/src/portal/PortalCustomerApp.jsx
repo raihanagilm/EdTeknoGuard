@@ -417,15 +417,36 @@ export function PortalCustomerApp() {
     fetchSession();
   }, []);
 
-  // Polling data terbaru dari database setiap 15 detik saat aktif login
+  // Polling data terbaru dari database setiap 60 detik saat tab aktif (pause saat background)
   useEffect(() => {
     if (!isAuthenticated || viewState !== 'app') return;
 
+    let lastFetchAt = Date.now();
     const interval = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      lastFetchAt = Date.now();
       fetchDashboard();
-    }, 15000);
+    }, 60000);
 
-    return () => clearInterval(interval);
+    const handleVisibilityChange = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        if (Date.now() - lastFetchAt >= 30000) {
+          lastFetchAt = Date.now();
+          fetchDashboard();
+        }
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+
+    return () => {
+      clearInterval(interval);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
+    };
   }, [isAuthenticated, viewState]);
 
   const handleLoginSuccess = (custData) => {

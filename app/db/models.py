@@ -107,6 +107,7 @@ class Pelanggan(TenantBase):
     jatuh_tempo = Column(Date, nullable=True)
     nomor_va = Column(String(32), nullable=True)
     last_billing_sync = Column(DateTime, nullable=True, index=True)
+    billing_cache_json = Column(Text, nullable=True)
     is_overdue = Column(Boolean, default=False, nullable=False, index=True)
     queue_name = Column(String(150), nullable=True, index=True) # Nama rule di Simple Queues MikroTik
     created_at = Column(DateTime, default=get_now_wib, nullable=False)
