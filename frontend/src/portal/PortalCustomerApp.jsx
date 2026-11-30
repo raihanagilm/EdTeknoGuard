@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   PortalNavbar,
   PortalBottomNav
@@ -61,6 +61,13 @@ export function PortalCustomerApp() {
   const [loading, setLoading] = useState(true);
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const [paymentSubTab, setPaymentSubTab] = useState('tagihan');
+  const isFetchingDashboardRef = useRef(false);
+  const isRefreshingUnreadRef = useRef(false);
+  const latestContextRef = useRef({ customer: null, dashboardData: null });
+
+  useEffect(() => {
+    latestContextRef.current = { customer, dashboardData };
+  }, [customer, dashboardData]);
 
   // Minta izin notifikasi desktop langsung ke peramban secara otomatis
   useEffect(() => {
@@ -69,7 +76,7 @@ export function PortalCustomerApp() {
     }
   }, [isAuthenticated]);
 
-  const switchTab = (tab, updateUrl = true) => {
+  const switchTab = (tab, updateUrl = true, options = {}) => {
     setActiveTab(tab);
     if (tab && tab !== '404_not_found') {
       try {
@@ -86,7 +93,7 @@ export function PortalCustomerApp() {
       }
     }
     // Selalu ambil data terbaru database saat membuka tab beranda atau kuota
-    if (tab === 'beranda' || tab === 'kuota') {
+    if (!options.skipDashboardFetch && (tab === 'beranda' || tab === 'kuota')) {
       fetchDashboard();
     }
   };
@@ -124,18 +131,32 @@ export function PortalCustomerApp() {
   const fetchSession = async () => {
     setLoading(true);
     try {
-      const res = await PortalAuthService.me();
-      if (res.ok && res.data?.authenticated && res.data.customer) {
+      const [meOutcome, dashOutcome] = await Promise.allSettled([
+        PortalAuthService.me(),
+        PortalDashboardService.getDashboard()
+      ]);
+      const res = meOutcome.status === 'fulfilled' ? meOutcome.value : null;
+      const dashRes = dashOutcome.status === 'fulfilled' ? dashOutcome.value : null;
+
+      if (res?.ok && res.data?.authenticated && res.data.customer) {
+        let mergedCustomer = res.data.customer;
+        if (dashRes?.ok && dashRes.data?.ok) {
+          setDashboardData(dashRes.data);
+          if (dashRes.data.customer) {
+            mergedCustomer = { ...mergedCustomer, ...dashRes.data.customer };
+          }
+        } else {
+          fetchDashboard();
+        }
         setIsAuthenticated(true);
-        setCustomer(res.data.customer);
+        setCustomer(mergedCustomer);
         setViewState('app');
-        fetchDashboard();
 
         // Sinkronisasi Token FCM dari Android Bridge ke Database Pelanggan
-        syncFcmToken(res.data.customer);
+        syncFcmToken(mergedCustomer);
 
         // Kunci Titik Lokasi Rumah (GPS) otomatis jika belum terkunci dan terhubung ke WiFi rumah
-        syncGpsLocation(res.data.customer);
+        syncGpsLocation(mergedCustomer);
       } else {
         setIsAuthenticated(false);
         setViewState('login');
@@ -234,6 +255,8 @@ export function PortalCustomerApp() {
   };
 
   const fetchDashboard = async () => {
+    if (isFetchingDashboardRef.current) return;
+    isFetchingDashboardRef.current = true;
     try {
       const res = await PortalDashboardService.getDashboard();
       if (res.ok && res.data?.ok) {
@@ -245,12 +268,17 @@ export function PortalCustomerApp() {
       }
     } catch (e) {
       console.error(e);
+    } finally {
+      isFetchingDashboardRef.current = false;
     }
   };
 
   const refreshUnreadStatus = () => {
-    const pel = { ...(customer || {}), ...(dashboardData?.customer || {}) };
+    if (isRefreshingUnreadRef.current) return;
+    const { customer: latestCust, dashboardData: latestDash } = latestContextRef.current;
+    const pel = { ...(latestCust || {}), ...(latestDash?.customer || {}) };
     if (!pel || !pel.id_pelanggan) return;
+    isRefreshingUnreadRef.current = true;
     Promise.allSettled([
       PortalKendalaService.list(),
       PortalPembayaranService.getRiwayat(5)
@@ -362,14 +390,17 @@ export function PortalCustomerApp() {
       .catch(() => {
         const unread = checkHasUnreadNotifications(pel, [], []);
         setHasUnreadNotifications(unread);
+      })
+      .finally(() => {
+        isRefreshingUnreadRef.current = false;
       });
   };
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (isAuthenticated && customer?.id_pelanggan) {
       refreshUnreadStatus();
     }
-  }, [isAuthenticated, customer?.id_pelanggan, customer?.status_pembayaran, customer?.billing_reminder?.id, activeTab, dashboardData]);
+  }, [isAuthenticated, customer?.id_pelanggan, activeTab]);
 
   // Listener sinkronisasi perubahan status notifikasi (read / delete)
   useEffect(() => {
@@ -380,7 +411,7 @@ export function PortalCustomerApp() {
     return () => {
       window.removeEventListener('teknocust_notifications_updated', handleNotifUpdate);
     };
-  }, [customer, dashboardData]);
+  }, []);
 
   useEffect(() => {
     fetchSession();
@@ -401,8 +432,7 @@ export function PortalCustomerApp() {
     setIsAuthenticated(true);
     setCustomer(custData);
     setViewState('app');
-    switchTab('beranda');
-    fetchSession();
+    switchTab('beranda', true, { skipDashboardFetch: true });
     fetchDashboard();
     syncFcmToken(custData);
   };
@@ -520,6 +550,7 @@ export function PortalCustomerApp() {
               customer={customer}
               dashboardData={dashboardData}
               hasUnreadNotifications={hasUnreadNotifications}
+              onNavigate={(tab) => switchTab(tab)}
               onOpenNotifications={() => switchTab('notifikasi')}
             />
           )}

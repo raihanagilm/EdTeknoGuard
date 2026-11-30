@@ -2,11 +2,21 @@
 
 ## Current State
 - Last commit: ead9731
-- Test status: passing (Vite build OK `index-2vNyla15.js`, `oxlint` 0 warning/error pada file terkait, `node --test` 4 passed untuk `networkLinks.test.mjs`, dan 27 pytest passed untuk `test_models_and_thresholds.py` + `test_scraper_modules.py` + `test_scheduler_modules.py` + `test_customers_module.py`)
-- Active module: Tautan Ikon Panah GUI Modem/Router pada Tabel Data Pelanggan (`CustomersTable.jsx`)
-- Baseline: Green (Perubahan siap di-commit dan disinkronkan ke VPS Produksi https://portal.teknoindo.net/)
+- Test status: passing (Vite production build `index-km4jbeFD.js` built in 1.17s, `oxlint` 0 errors pada `PortalCustomerApp.jsx` & `portalApi.js`, 20 pytest passed pada suite inti + `test_portal_fcm_token_binding.py`)
+- Active module: Optimasi Performa Beranda MyTekno (`PortalCustomerApp.jsx`, `portalApi.js`) & Layar Offline `EdTeknoGuard-Android`
+- Baseline: Green
 
 ## In Progress
+- Selesai & Terverifikasi (PASS) — Optimasi Pemuatan Beranda MyTekno & Layar Offline Android:
+  - Optimasi Beranda Portal MyTekno di [PortalCustomerApp.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/PortalCustomerApp.jsx) & [portalApi.js](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/services/portalApi.js): paralelisasi `me()` + `dashboard` saat inisialisasi, penghapusan pemicu berantai `dashboardData` pada `refreshUnreadStatus`, *in-flight guard* anti-duplikasi request, serta `AbortController` timeout (10 detik default, 20 detik untuk probe/scan ONT).
+  - Pembaruan layar offline native Android di `EdTeknoGuard-Android` (`activity_main.xml` berlatar terang + `@drawable/mascot_terkejut`, serta `MainActivity.kt` dengan cek `ConnectivityManager`, flag `hasMainFrameError`, dan pembersihan `about:blank` agar `"Webpage not available"` tidak pernah tampil).
+- Selesai & Terverifikasi (PASS) — Perbaikan Portal MyTekno, Uji Live `CUST-TEN-10-10-2-51`, & Dokumentasi:
+  - Perbaikan 2 jalur (*dual-path fallback*) konektivitas Portal MyTekno di [app/portal/modules/dashboard/routes.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/modules/dashboard/routes.py) (`portal_live_probe_signal` mencoba `[ip_router, ip_ont, "192.168.1.1"]` + perbaikan bug argumen `LogPerformaONT` & atribut `last_probe_at`) dan [app/portal/modules/wifi/routes.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/modules/wifi/routes.py) (`target_modem_ips` menyertakan fallback `"192.168.1.1"`).
+  - Perbaikan dukungan baca & simpan WiFi + blokir MAC Filter fisik untuk modem ZTE `F663NV3A` di [app/services/scraper/zte_scraper.py](file:///d:/databaru/Magang/EdTeknoGuard/app/services/scraper/zte_scraper.py) (`pon_net_wlan_conf1_t.gch` untuk baca `KeyPassphrase` & submit `IF_ACTION=apply`/`IF_PSKTAG=Y`, fast-fail `attempt_login` bila IP tidak terjangkau, `BlackModeset=1`/`MacAddr` untuk MAC Filter, rotasi `_SESSION_TOKEN`, plus `finally: cls.logout(...)`) dan sinkronisasi sandi WiFi on-demand pada [app/portal/modules/wifi/routes.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/modules/wifi/routes.py) (`portal_wifi_get`).
+  - Pembaruan UX 2 jalur saat `is_connected_to_home_wifi == false` serta status pemuatan awal pada [PortalCustomerApp.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/PortalCustomerApp.jsx), [PortalDashboardTab.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/dashboard/PortalDashboardTab.jsx), [PortalWifiTab.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/wifi/PortalWifiTab.jsx) (indikator `"Memeriksa sambungan..."` + tombol `Cek Ulang` & `Lapor Gangguan`), dan [SpeedTestModal.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/modals/SpeedTestModal.jsx).
+  - Pengisian penuh data riil akun uji `CUST-TEN-10-10-2-51` (**Budi Santoso**, Tengaran, `081234561051`, `Paket 20 Mbps`, `F663NV3A`, `NOC ROOM`, sandi `12345679`, `10.10.2.51`) tanpa kolom kosong dan pengujian live end-to-end (Speed Test `3.09 / 2.45 Mbps`, tiket baru `tkt202611283995`, simpan WiFi `Simpan Perubahan WiFi` ke `192.168.1.1` dengan log `UBAH_WIFI`, serta pemblokiran fisik ponsel **Xiaomi 11T Pro** `2107113SG` MAC `D6:CE:92:F0:5F:93` yang terkonfirmasi aktif pada `BlackModeset=1`).
+  - Penambahan unit test `test_f663_extract_device_and_wifi_data_reads_keypassphrase`, `test_f663_update_wifi_credentials_posts_pon_wlan_conf1` ([tests/test_scraper_modules.py](file:///d:/databaru/Magang/EdTeknoGuard/tests/test_scraper_modules.py)), dan `test_portal_live_probe_two_path_fallback_to_local_gateway` + `test_portal_wifi_get_syncs_password_via_logged_in_scraper` ([tests/test_portal_api_modules.py](file:///d:/databaru/Magang/EdTeknoGuard/tests/test_portal_api_modules.py)).
+  - Pembuatan dokumentasi terbarukan `Dokumentasi_MyTekno` lengkap dengan 20 tangkapan layar riil Budi Santoso (termasuk layar Ganti WiFi & Kata Sandi + toast sukses `12_tab_kelola_wifi.png` & `12c_tab_kelola_wifi_simpan_sukses.png`), bab arsitektur 2 jalur, bukti uji blokir `Xiaomi 11T Pro`, dan 3 format sinkron (`HTML`, `PDF` 14 halaman, `DOCX` editable) di `C:\Users\agil\Documents\EdTeknoGuard_Docs\Dokumentasi_MyTekno\` serta sinkronisasi `.pdf` & `.docx` ke root `C:\Users\agil\Documents\EdTeknoGuard_Docs\`.
 - Selesai & Terverifikasi (PASS):
   - Penambahan ikon panah tautan GUI modem/router (`ArrowUpRight`) di samping IP pada tabel Data Pelanggan ([CustomersTable.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/components/customers/CustomersTable.jsx)) baik pada kolom desktop `IP & Router` (`ONT` dan `Router`) maupun kartu mobile, menggunakan helper sanitasi URL [networkLinks.js](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/utils/networkLinks.js) (`target="_blank" rel="noopener noreferrer"`, aksesibilitas keyboard `focus-visible` + `aria-label` unik, dan unit test [networkLinks.test.mjs](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/utils/networkLinks.test.mjs)).
   - Penambahan pembedaan pelanggan **Prabayar** vs **Pascabayar** (`billing_mode`, *read-only* mengikuti Network Bill API v1):
@@ -88,9 +98,9 @@
   8. Pengamanan `dashboard/routes.py` dan `auth/routes.py` agar pesan pengingat tagihan hanya aktif jika pelanggan berstatus belum lunas.
 
 ## Next Steps
-- [x] Tambah helper `buildRouterGuiUrl` dan ikon tautan panah `ArrowUpRight` GUI router di `CustomersTable.jsx` (desktop & mobile)
-- [x] Verifikasi `node --test`, `oxlint`, Vite production build (`index-2vNyla15.js`), dan `pytest` inti (27 passed)
-- [ ] Uji klik langsung ke IP ONT/Router lokal di browser terautentikasi dan lakukan commit + push jika sudah sesuai
+- [x] Perbaiki fallback 2 jalur portal (`/portal/api/dashboard/live-probe`, `/portal/api/wifi/ganti`), UX putus WiFi (`Cek Ulang` + `Lapor Kendala/Gangguan`), dan blokir MAC ZTE `F663NV3A`
+- [x] Lengkapi data `CUST-TEN-10-10-2-51` (**Budi Santoso**), jalankan uji fitur live + blokir `Xiaomi 11T Pro (2107113SG)`, dan perbarui `Dokumentasi_MyTekno` (`.html`, `.pdf`, `.docx`)
+- [ ] Tinjau diff repositori dan lakukan commit atomik jika disetujui pengguna (catatan: putuskan apakah blokir MAC `2107113SG` di `192.168.1.1` tetap dipertahankan atau dibuka lewat tombol `Buka Blokir`)
 
 ## Blockers
 - None

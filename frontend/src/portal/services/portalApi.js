@@ -10,20 +10,27 @@ class PortalApiService {
 
   async request(endpoint, options = {}, retries = 1) {
     const url = `${this.baseUrl}${endpoint}`;
+    const { timeoutMs = 10000, ...fetchOptions } = options;
     const defaultHeaders = {
       'Accept': 'application/json',
     };
 
-    if (options.body && !(options.body instanceof FormData)) {
+    if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) {
       defaultHeaders['Content-Type'] = 'application/json';
     }
 
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller && timeoutMs > 0
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
     const config = {
-      ...options,
+      ...fetchOptions,
       credentials: 'include',
+      signal: controller ? controller.signal : undefined,
       headers: {
         ...defaultHeaders,
-        ...options.headers,
+        ...fetchOptions.headers,
       },
     };
 
@@ -36,8 +43,9 @@ class PortalApiService {
         data,
       };
     } catch (error) {
-      const isGet = !options.method || options.method.toUpperCase() === 'GET';
-      if (retries > 0 && isGet) {
+      const isTimeout = error?.name === 'AbortError';
+      const isGet = !fetchOptions.method || fetchOptions.method.toUpperCase() === 'GET';
+      if (!isTimeout && retries > 0 && isGet) {
         await new Promise((r) => setTimeout(r, 800));
         return this.request(endpoint, options, retries - 1);
       }
@@ -45,10 +53,15 @@ class PortalApiService {
       console.warn(`[PortalApiService Network Warning] ${endpoint}:`, error.message);
       return {
         ok: false,
-        status: 500,
-        error: error.message,
+        status: isTimeout ? 408 : 500,
+        isTimeout,
+        error: isTimeout ? 'Koneksi ke server melebihi batas waktu.' : error.message,
         data: null,
       };
+    } finally {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+      }
     }
   }
 
@@ -121,7 +134,11 @@ export class PortalDashboardService {
   }
 
   static async liveProbeSignal() {
-    return new PortalApiService().post('/dashboard/live-probe', {});
+    return new PortalApiService().request('/dashboard/live-probe', {
+      method: 'POST',
+      body: JSON.stringify({}),
+      timeoutMs: 20000,
+    });
   }
 }
 
@@ -159,7 +176,11 @@ export class PortalWifiService {
   }
 
   static async scanConnectedDevices() {
-    return new PortalApiService().post('/wifi/perangkat-terhubung/scan');
+    return new PortalApiService().request('/wifi/perangkat-terhubung/scan', {
+      method: 'POST',
+      body: JSON.stringify({}),
+      timeoutMs: 20000,
+    });
   }
 
   static async toggleBlockDevice(macAddress, block = null) {

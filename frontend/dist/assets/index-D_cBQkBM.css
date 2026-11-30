@@ -5430,10 +5430,6 @@
     background-color: #cfe6fc;
   }
 
-  .active\:bg-\[\#E0F0FF\]:active {
-    background-color: #e0f0ff;
-  }
-
   .active\:bg-gray-100\/70:active {
     background-color: #f3f4f6b3;
   }

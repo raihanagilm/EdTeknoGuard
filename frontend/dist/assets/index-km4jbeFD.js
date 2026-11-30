@@ -42810,14 +42810,18 @@ var PortalApiService = class {
 	}
 	async request(endpoint, options = {}, retries = 1) {
 		const url = `${this.baseUrl}${endpoint}`;
+		const { timeoutMs = 1e4, ...fetchOptions } = options;
 		const defaultHeaders = { "Accept": "application/json" };
-		if (options.body && !(options.body instanceof FormData)) defaultHeaders["Content-Type"] = "application/json";
+		if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) defaultHeaders["Content-Type"] = "application/json";
+		const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+		const timeoutId = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
 		const config = {
-			...options,
+			...fetchOptions,
 			credentials: "include",
+			signal: controller ? controller.signal : void 0,
 			headers: {
 				...defaultHeaders,
-				...options.headers
+				...fetchOptions.headers
 			}
 		};
 		try {
@@ -42829,18 +42833,22 @@ var PortalApiService = class {
 				data
 			};
 		} catch (error) {
-			const isGet = !options.method || options.method.toUpperCase() === "GET";
-			if (retries > 0 && isGet) {
+			const isTimeout = error?.name === "AbortError";
+			const isGet = !fetchOptions.method || fetchOptions.method.toUpperCase() === "GET";
+			if (!isTimeout && retries > 0 && isGet) {
 				await new Promise((r) => setTimeout(r, 800));
 				return this.request(endpoint, options, retries - 1);
 			}
 			console.warn(`[PortalApiService Network Warning] ${endpoint}:`, error.message);
 			return {
 				ok: false,
-				status: 500,
-				error: error.message,
+				status: isTimeout ? 408 : 500,
+				isTimeout,
+				error: isTimeout ? "Koneksi ke server melebihi batas waktu." : error.message,
 				data: null
 			};
+		} finally {
+			if (timeoutId !== null) clearTimeout(timeoutId);
 		}
 	}
 	get(endpoint, params = {}) {
@@ -42900,7 +42908,11 @@ var PortalDashboardService = class {
 		return new PortalApiService().get("/dashboard");
 	}
 	static async liveProbeSignal() {
-		return new PortalApiService().post("/dashboard/live-probe", {});
+		return new PortalApiService().request("/dashboard/live-probe", {
+			method: "POST",
+			body: JSON.stringify({}),
+			timeoutMs: 2e4
+		});
 	}
 };
 var PortalKuotaService = class {
@@ -42930,7 +42942,11 @@ var PortalWifiService = class {
 		return new PortalApiService().get("/wifi/perangkat-terhubung");
 	}
 	static async scanConnectedDevices() {
-		return new PortalApiService().post("/wifi/perangkat-terhubung/scan");
+		return new PortalApiService().request("/wifi/perangkat-terhubung/scan", {
+			method: "POST",
+			body: JSON.stringify({}),
+			timeoutMs: 2e4
+		});
 	}
 	static async toggleBlockDevice(macAddress, block = null) {
 		return new PortalApiService().post("/wifi/perangkat-terhubung/toggle-block", {
@@ -45513,7 +45529,7 @@ function ConnectedDevicesModal({ isOpen, onClose, devices, loading, scanning, on
 }
 //#endregion
 //#region src/portal/components/modals/SpeedTestModal.jsx
-function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null, customer = null, onProbeSignal = null, onTestComplete = null }) {
+function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null, customer = null, onProbeSignal = null, onReportIssue = null, onTestComplete = null }) {
 	const [testPhase, setTestPhase] = (0, import_react.useState)("idle");
 	const [currentSpeed, setCurrentSpeed] = (0, import_react.useState)(0);
 	const [smoothSpeed, setSmoothSpeed] = (0, import_react.useState)(0);
@@ -45792,7 +45808,7 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 		setCheckingWifi(true);
 		try {
 			let isConnected = false;
-			const res = await fetch("/portal/api/wifi");
+			const res = await fetch("/portal/api/wifi", { credentials: "include" });
 			if (res.ok) {
 				const json = await res.json();
 				if (json.ok && json.is_connected_to_home_wifi !== void 0) isConnected = json.is_connected_to_home_wifi === true;
@@ -45844,6 +45860,7 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 				};
 				const saveRes = await fetch("/portal/api/speedtest/save", {
 					method: "POST",
+					credentials: "include",
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify(payload)
 				});
@@ -46116,23 +46133,32 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal",
-							children: "Pengujian speed test ini khusus mengukur bandwidth riil modem router Anda. Pastikan HP atau laptop Anda sudah terhubung ke WiFi rumah ini terlebih dahulu."
+							children: "Jalur 1: Sambungkan HP ke WiFi rumah untuk uji speed riil modem. Jalur 2: Jika internet/WiFi rumah sedang mati, laporkan kendala lewat data seluler."
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-2 w-full max-w-xs",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: handleRecheckConnection,
-								disabled: checkingWifi,
-								className: "flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50",
-								style: { background: "#2563eb" },
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${checkingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang Sambungan" })]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: onClose,
-								className: "px-3 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs transition active:scale-95 cursor-pointer",
-								children: "Tutup"
-							})]
+							className: "flex flex-wrap items-center gap-2 w-full max-w-xs",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: handleRecheckConnection,
+									disabled: checkingWifi,
+									className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50",
+									style: { background: "#2563eb" },
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${checkingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang" })]
+								}),
+								onReportIssue && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: onReportIssue,
+									className: "inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs transition active:scale-95 cursor-pointer",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Lapor Kendala" })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: onClose,
+									className: "px-3 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs transition active:scale-95 cursor-pointer",
+									children: "Tutup"
+								})
+							]
 						})
 					]
 				}),
@@ -46581,6 +46607,10 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 				latencyValue: latencyValue !== "-" ? latencyValue : null,
 				customer,
 				onProbeSignal: handleProbeSignalLive,
+				onReportIssue: () => {
+					setShowSpeedTestModal(false);
+					if (onNavigate) onNavigate("kendala");
+				},
 				onTestComplete: (result) => {
 					if (result) setLastSpeedTestData(result);
 				}
@@ -47246,13 +47276,13 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 }
 //#endregion
 //#region src/portal/components/wifi/PortalWifiTab.jsx
-function PortalWifiTab({ customer, dashboardData, onOpenNotifications, hasUnreadNotifications }) {
+function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotifications, hasUnreadNotifications }) {
 	const [currentWifi, setCurrentWifi] = (0, import_react.useState)({
-		nama_wifi: customer?.nama_wifi || "",
+		nama_wifi: dashboardData?.customer?.nama_wifi || customer?.nama_wifi || "",
 		password_wifi: customer?.password_wifi || "",
-		is_connected_to_home_wifi: false,
+		is_connected_to_home_wifi: dashboardData?.customer?.is_connected_to_home_wifi ?? customer?.is_connected_to_home_wifi ?? false,
 		client_ip: "",
-		ip_router: ""
+		ip_router: customer?.ip_router || ""
 	});
 	const [fetchingWifi, setFetchingWifi] = (0, import_react.useState)(true);
 	const [showCurrentPassword, setShowCurrentPassword] = (0, import_react.useState)(false);
@@ -47488,7 +47518,10 @@ function PortalWifiTab({ customer, dashboardData, onOpenNotifications, hasUnread
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "text-slate-500 font-medium",
 											children: "Status Sambungan:"
-										}), currentWifi.is_connected_to_home_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										}), fetchingWifi && !currentWifi.client_ip ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-1.5 text-xs font-medium text-slate-400",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5 animate-spin text-blue-500" }), "Memeriksa sambungan..."]
+										}) : currentWifi.is_connected_to_home_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 											className: "inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5 text-emerald-600" }), "Tersambung di WiFi Rumah"]
 										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -47668,14 +47701,22 @@ function PortalWifiTab({ customer, dashboardData, onOpenNotifications, hasUnread
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 											className: "text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal",
-											children: "Untuk keamanan agar tidak diubah dari luar, pastikan HP atau laptop Anda sudah terhubung ke sinyal WiFi rumah ini terlebih dahulu."
+											children: "Jalur 1: Sambungkan HP ke WiFi rumah ini lalu cek ulang sambungan. Jalur 2: Jika internet/modem rumah sedang mati, gunakan data seluler untuk melapor gangguan."
 										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: fetchWifiDetails,
-											className: "inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer",
-											style: { background: "#2563eb" },
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${fetchingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang Sambungan" })]
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-wrap items-center justify-center gap-2 w-full max-w-xs",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: fetchWifiDetails,
+												className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer",
+												style: { background: "#2563eb" },
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${fetchingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang" })]
+											}), onNavigate && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => onNavigate("kendala"),
+												className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs active:scale-95 transition cursor-pointer",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-rose-600" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Lapor Gangguan" })]
+											})]
 										})
 									]
 								})]
@@ -50034,10 +50075,22 @@ function PortalCustomerApp() {
 	const [loading, setLoading] = (0, import_react.useState)(true);
 	const [hasUnreadNotifications, setHasUnreadNotifications] = (0, import_react.useState)(false);
 	const [paymentSubTab, setPaymentSubTab] = (0, import_react.useState)("tagihan");
+	const isFetchingDashboardRef = (0, import_react.useRef)(false);
+	const isRefreshingUnreadRef = (0, import_react.useRef)(false);
+	const latestContextRef = (0, import_react.useRef)({
+		customer: null,
+		dashboardData: null
+	});
+	(0, import_react.useEffect)(() => {
+		latestContextRef.current = {
+			customer,
+			dashboardData
+		};
+	}, [customer, dashboardData]);
 	(0, import_react.useEffect)(() => {
 		if (isAuthenticated) autoRequestDesktopNotificationPermission();
 	}, [isAuthenticated]);
-	const switchTab = (tab, updateUrl = true) => {
+	const switchTab = (tab, updateUrl = true, options = {}) => {
 		setActiveTab(tab);
 		if (tab && tab !== "404_not_found") try {
 			localStorage.setItem("mytekno_active_tab", tab);
@@ -50047,7 +50100,7 @@ function PortalCustomerApp() {
 			const newUrl = tab === "beranda" ? prefix : `${prefix}/${tab}`;
 			if (window.location.pathname !== newUrl) window.history.pushState({}, "", newUrl);
 		}
-		if (tab === "beranda" || tab === "kuota") fetchDashboard();
+		if (!options.skipDashboardFetch && (tab === "beranda" || tab === "kuota")) fetchDashboard();
 	};
 	(0, import_react.useEffect)(() => {
 		const handlePopState = () => {
@@ -50077,14 +50130,23 @@ function PortalCustomerApp() {
 	const fetchSession = async () => {
 		setLoading(true);
 		try {
-			const res = await PortalAuthService.me();
-			if (res.ok && res.data?.authenticated && res.data.customer) {
+			const [meOutcome, dashOutcome] = await Promise.allSettled([PortalAuthService.me(), PortalDashboardService.getDashboard()]);
+			const res = meOutcome.status === "fulfilled" ? meOutcome.value : null;
+			const dashRes = dashOutcome.status === "fulfilled" ? dashOutcome.value : null;
+			if (res?.ok && res.data?.authenticated && res.data.customer) {
+				let mergedCustomer = res.data.customer;
+				if (dashRes?.ok && dashRes.data?.ok) {
+					setDashboardData(dashRes.data);
+					if (dashRes.data.customer) mergedCustomer = {
+						...mergedCustomer,
+						...dashRes.data.customer
+					};
+				} else fetchDashboard();
 				setIsAuthenticated(true);
-				setCustomer(res.data.customer);
+				setCustomer(mergedCustomer);
 				setViewState("app");
-				fetchDashboard();
-				syncFcmToken(res.data.customer);
-				syncGpsLocation(res.data.customer);
+				syncFcmToken(mergedCustomer);
+				syncGpsLocation(mergedCustomer);
 			} else {
 				setIsAuthenticated(false);
 				setViewState("login");
@@ -50157,6 +50219,8 @@ function PortalCustomerApp() {
 		});
 	};
 	const fetchDashboard = async () => {
+		if (isFetchingDashboardRef.current) return;
+		isFetchingDashboardRef.current = true;
 		try {
 			const res = await PortalDashboardService.getDashboard();
 			if (res.ok && res.data?.ok) {
@@ -50171,14 +50235,19 @@ function PortalCustomerApp() {
 			}
 		} catch (e) {
 			console.error(e);
+		} finally {
+			isFetchingDashboardRef.current = false;
 		}
 	};
 	const refreshUnreadStatus = () => {
+		if (isRefreshingUnreadRef.current) return;
+		const { customer: latestCust, dashboardData: latestDash } = latestContextRef.current;
 		const pel = {
-			...customer || {},
-			...dashboardData?.customer || {}
+			...latestCust || {},
+			...latestDash?.customer || {}
 		};
 		if (!pel || !pel.id_pelanggan) return;
+		isRefreshingUnreadRef.current = true;
 		Promise.allSettled([PortalKendalaService.list(), PortalPembayaranService.getRiwayat(5)]).then(([ticketRes, paymentRes]) => {
 			const tickets = ticketRes.status === "fulfilled" && ticketRes.value?.ok && ticketRes.value.data?.tickets ? ticketRes.value.data.tickets : [];
 			const payments = paymentRes.status === "fulfilled" && paymentRes.value?.ok && paymentRes.value.data?.invoices ? paymentRes.value.data.invoices : [];
@@ -50237,17 +50306,16 @@ function PortalCustomerApp() {
 		}).catch(() => {
 			const unread = checkHasUnreadNotifications(pel, [], []);
 			setHasUnreadNotifications(unread);
+		}).finally(() => {
+			isRefreshingUnreadRef.current = false;
 		});
 	};
 	(0, import_react.useEffect)(() => {
-		if (isAuthenticated) refreshUnreadStatus();
+		if (isAuthenticated && customer?.id_pelanggan) refreshUnreadStatus();
 	}, [
 		isAuthenticated,
 		customer?.id_pelanggan,
-		customer?.status_pembayaran,
-		customer?.billing_reminder?.id,
-		activeTab,
-		dashboardData
+		activeTab
 	]);
 	(0, import_react.useEffect)(() => {
 		const handleNotifUpdate = () => {
@@ -50257,7 +50325,7 @@ function PortalCustomerApp() {
 		return () => {
 			window.removeEventListener("teknocust_notifications_updated", handleNotifUpdate);
 		};
-	}, [customer, dashboardData]);
+	}, []);
 	(0, import_react.useEffect)(() => {
 		fetchSession();
 	}, []);
@@ -50272,8 +50340,7 @@ function PortalCustomerApp() {
 		setIsAuthenticated(true);
 		setCustomer(custData);
 		setViewState("app");
-		switchTab("beranda");
-		fetchSession();
+		switchTab("beranda", true, { skipDashboardFetch: true });
 		fetchDashboard();
 		syncFcmToken(custData);
 	};
@@ -50373,6 +50440,7 @@ function PortalCustomerApp() {
 						customer,
 						dashboardData,
 						hasUnreadNotifications,
+						onNavigate: (tab) => switchTab(tab),
 						onOpenNotifications: () => switchTab("notifikasi")
 					}),
 					activeTab === "kuota" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PortalQuotaTab, {
