@@ -467,6 +467,10 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
         latencyValue={latencyValue !== '-' ? latencyValue : null}
         customer={customer}
         onProbeSignal={handleProbeSignalLive}
+        onReportIssue={() => {
+          setShowSpeedTestModal(false);
+          if (onNavigate) onNavigate('kendala');
+        }}
         onTestComplete={(result) => {
           if (result) {
             setLastSpeedTestData(result);

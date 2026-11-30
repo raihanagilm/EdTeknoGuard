@@ -1,5 +1,5 @@
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from starlette.testclient import TestClient
 from app.main import app
 from app.portal.core.security import (
@@ -146,6 +146,140 @@ class TestPortalApiModules(unittest.TestCase):
 
         # 5. Pelanggan None
         self.assertFalse(check_is_home_wifi(mock_req_match, None))
+
+    def test_portal_live_probe_two_path_fallback_to_local_gateway(self):
+        """
+        Memastikan /portal/api/dashboard/live-probe mencoba IP WAN router terlebih dahulu,
+        lalu otomatis fallback ke gateway LAN 192.168.1.1 ketika klien berada di WiFi rumah,
+        serta menyimpan LogPerformaONT dengan kolom model yang valid (tanpa TypeError).
+        """
+        from unittest.mock import patch
+        from sqlalchemy import create_engine, event
+        from sqlalchemy.orm import sessionmaker
+        from app.db.models import TenantBase, Pelanggan, PerangkatONT, LogPerformaONT
+        from app.portal.modules.dashboard.routes import portal_live_probe_signal
+
+        engine = create_engine("sqlite:///:memory:")
+        TenantBase.metadata.create_all(bind=engine)
+        Session = sessionmaker(bind=engine)
+        db = Session()
+
+        @event.listens_for(LogPerformaONT, "before_insert", once=True)
+        def _assign_sqlite_log_id(_mapper, _conn, target):
+            if target.id_log is None:
+                target.id_log = 1
+
+        try:
+            pel = Pelanggan(id_pelanggan="CUST-TEN-TEST-51", nama="Budi Test", kantor="tengaran", is_active=True)
+            ont = PerangkatONT(
+                id_perangkat=1,
+                id_pelanggan="CUST-TEN-TEST-51",
+                ip_ont="10.10.2.51",
+                ip_router="10.10.2.51",
+                nama_wifi="NOC ROOM",
+                user_admin="superadmin",
+                pass_admin="suportadmin",
+                status_kredensial="VALID",
+            )
+            db.add_all([pel, ont])
+            db.commit()
+
+            mock_req = MagicMock()
+            mock_req.headers = {}
+            mock_req.cookies = {
+                "edtekno_pelanggan_session": create_customer_session_token(
+                    id_pelanggan="CUST-TEN-TEST-51",
+                    nama="Budi Test",
+                    status_verifikasi="TERVERIFIKASI",
+                    kantor="tengaran",
+                )
+            }
+            mock_req.client = MagicMock(host="10.10.2.51")
+
+            called_ips = []
+
+            def fake_scrape_ont(ip, **_kwargs):
+                called_ips.append(ip)
+                if ip == "10.10.2.51":
+                    return {"success": False, "error_type": "UNREACHABLE"}
+                return {
+                    "success": True,
+                    "rx_power": -14.13,
+                    "suhu_ont": 55.0,
+                    "uptime": 86400,
+                    "latency_ms": 64,
+                    "status_koneksi": "NORMAL",
+                }
+
+            with patch("app.services.ont_scraper_service.ONTScraperService.scrape_ont", side_effect=fake_scrape_ont):
+                res = portal_live_probe_signal(mock_req, db=db)
+
+            self.assertTrue(res["ok"])
+            self.assertEqual(called_ips, ["10.10.2.51", "192.168.1.1"])
+            self.assertAlmostEqual(res["signal"]["rx_power"], -14.13, places=2)
+            saved_log = db.query(LogPerformaONT).filter(LogPerformaONT.id_pelanggan == "CUST-TEN-TEST-51").first()
+            self.assertIsNotNone(saved_log)
+            self.assertEqual(saved_log.keterangan, "Portal Live Probe (192.168.1.1)")
+        finally:
+            db.close()
+
+    def test_portal_wifi_get_syncs_password_via_logged_in_scraper(self):
+        """Memastikan GET /portal/api/wifi menyinkronkan password_wifi dari ONT saat DB masih kosong."""
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from app.core.database import TenantBase
+        from app.db.models import Pelanggan, PerangkatONT
+        from app.portal.core.security import create_customer_session_token
+        from app.portal.modules.wifi.routes import portal_wifi_get
+
+        engine = create_engine("sqlite:///:memory:")
+        TenantBase.metadata.create_all(bind=engine)
+        Session = sessionmaker(bind=engine)
+        db = Session()
+
+        try:
+            pel = Pelanggan(id_pelanggan="CUST-TEN-WIFI-51", nama="Budi Test", kantor="tengaran", is_active=True)
+            ont = PerangkatONT(
+                id_perangkat=1,
+                id_pelanggan="CUST-TEN-WIFI-51",
+                ip_ont="10.10.2.51",
+                ip_router="10.10.2.51",
+                nama_wifi="NOC ROOM",
+                password_wifi="",
+                user_admin="superadmin",
+                pass_admin="suportadmin",
+                status_kredensial="VALID",
+            )
+            db.add_all([pel, ont])
+            db.commit()
+
+            mock_req = MagicMock()
+            mock_req.headers = {}
+            mock_req.cookies = {
+                "edtekno_pelanggan_session": create_customer_session_token(
+                    id_pelanggan="CUST-TEN-WIFI-51",
+                    nama="Budi Test",
+                    status_verifikasi="TERVERIFIKASI",
+                    kantor="tengaran",
+                )
+            }
+            mock_req.client = MagicMock(host="10.10.2.51")
+
+            with patch("app.services.scraper.zte_scraper.ZTEScraper.attempt_login", return_value=(True, MagicMock())), \
+                 patch(
+                     "app.services.scraper.zte_scraper.ZTEScraper.extract_device_and_wifi_data",
+                     return_value={"nama_wifi": "NOC ROOM", "password_wifi": "12345679", "mac_address": "94:BF:80:34:59:4C", "jenis_modem": "F663NV3A"},
+                 ), \
+                 patch("app.services.scraper.zte_scraper.ZTEScraper.logout", return_value=True) as mock_logout:
+                res = portal_wifi_get(mock_req, db=db)
+
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["nama_wifi"], "NOC ROOM")
+            self.assertEqual(res["password_wifi"], "12345679")
+            self.assertEqual(ont.password_wifi, "12345679")
+            self.assertTrue(mock_logout.called)
+        finally:
+            db.close()
 
 if __name__ == "__main__":
     unittest.main()

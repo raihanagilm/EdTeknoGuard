@@ -131,7 +131,15 @@ def portal_live_probe_signal(request: Request, db: Session = Depends(get_portal_
             content={"ok": False, "message": "Data pelanggan tidak ditemukan", "signal": None}
         )
 
-    if not pel.ip_router:
+    target_ips = []
+    if getattr(pel, "ip_router", None):
+        target_ips.append(pel.ip_router.strip())
+    if getattr(pel, "ip_ont", None) and pel.ip_ont.strip() not in target_ips:
+        target_ips.append(pel.ip_ont.strip())
+    if check_is_home_wifi(request, pel) and "192.168.1.1" not in target_ips:
+        target_ips.append("192.168.1.1")
+
+    if not target_ips:
         return JSONResponse(
             status_code=200,
             content={"ok": False, "message": "IP Router modem belum disetel", "signal": None}
@@ -139,18 +147,24 @@ def portal_live_probe_signal(request: Request, db: Session = Depends(get_portal_
 
     creds_tuples = PortalCustomerService.get_default_modem_credentials(target_db)
 
-    try:
-        scrape_res = ONTScraperService.scrape_ont(
-            ip=pel.ip_router,
-            customer_user=pel.user_admin,
-            customer_pass=pel.pass_admin,
-            customer_name=pel.nama,
-            default_credentials=creds_tuples,
-            is_mass_scan=False,
-            exhaustive_first_scan=False
-        )
-    except Exception as scrape_err:
-        scrape_res = {"success": False, "error": str(scrape_err)}
+    scrape_res = {"success": False}
+    used_probe_ip = target_ips[0]
+    for probe_ip in target_ips:
+        used_probe_ip = probe_ip
+        try:
+            scrape_res = ONTScraperService.scrape_ont(
+                ip=probe_ip,
+                customer_user=pel.user_admin,
+                customer_pass=pel.pass_admin,
+                customer_name=pel.nama,
+                default_credentials=creds_tuples,
+                is_mass_scan=False,
+                exhaustive_first_scan=False
+            )
+            if scrape_res.get("success"):
+                break
+        except Exception as scrape_err:
+            scrape_res = {"success": False, "error": str(scrape_err)}
 
     now = get_now_wib()
     if scrape_res.get("success"):
@@ -162,21 +176,21 @@ def portal_live_probe_signal(request: Request, db: Session = Depends(get_portal_
         # Catat ke LogPerformaONT agar sinkron time-series
         log_entry = LogPerformaONT(
             id_pelanggan=pel.id_pelanggan,
-            ip_router=pel.ip_router,
             rx_power=rx_val,
             suhu_ont=suhu_val,
+            uptime=scrape_res.get("uptime"),
             latency_ms=latency_val,
             status_koneksi=status_koneksi,
-            waktu_cek=now
+            waktu_cek=now,
+            keterangan=f"Portal Live Probe ({used_probe_ip})"
         )
         target_db.add(log_entry)
 
-        # Update kredensial valid jika baru ditemukan
-        if scrape_res.get("used_user"):
-            pel.user_admin = scrape_res.get("used_user")
-            pel.pass_admin = scrape_res.get("used_pass")
-            pel.status_kredensial = "VALID"
-        pel.last_probe_at = now
+        # Update kredensial valid pada tabel perangkat_ont jika baru ditemukan
+        if scrape_res.get("used_user") and getattr(pel, "perangkat", None):
+            pel.perangkat.user_admin = scrape_res.get("used_user")
+            pel.perangkat.pass_admin = scrape_res.get("used_pass")
+            pel.perangkat.status_kredensial = "VALID"
         target_db.commit()
 
         return {

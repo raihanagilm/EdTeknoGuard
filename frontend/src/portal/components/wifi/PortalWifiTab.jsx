@@ -26,14 +26,17 @@ import { PortalToastNotification } from '../common/PortalToastNotification';
 import { Users } from 'lucide-react';
 import { ConnectedDevicesModal } from '../modals/ConnectedDevicesModal';
 
-export function PortalWifiTab({ customer, dashboardData, onOpenNotifications , hasUnreadNotifications}) {
+export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotifications, hasUnreadNotifications }) {
   // Current WiFi Info
   const [currentWifi, setCurrentWifi] = useState({
-    nama_wifi: customer?.nama_wifi || '',
+    nama_wifi: dashboardData?.customer?.nama_wifi || customer?.nama_wifi || '',
     password_wifi: customer?.password_wifi || '',
-    is_connected_to_home_wifi: false,
+    is_connected_to_home_wifi:
+      dashboardData?.customer?.is_connected_to_home_wifi ??
+      customer?.is_connected_to_home_wifi ??
+      false,
     client_ip: '',
-    ip_router: ''
+    ip_router: customer?.ip_router || ''
   });
   const [fetchingWifi, setFetchingWifi] = useState(true);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
@@ -281,7 +284,12 @@ export function PortalWifiTab({ customer, dashboardData, onOpenNotifications , h
               {/* Status Lokasi Sambungan (Dalam WiFi Rumah / Luar Jangkauan) */}
               <div className="flex items-center justify-between py-2.5">
                 <span className="text-slate-500 font-medium">Status Sambungan:</span>
-                {currentWifi.is_connected_to_home_wifi ? (
+                {fetchingWifi && !currentWifi.client_ip ? (
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-500" />
+                    Memeriksa sambungan...
+                  </span>
+                ) : currentWifi.is_connected_to_home_wifi ? (
                   <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
                     Tersambung di WiFi Rumah
@@ -463,17 +471,29 @@ export function PortalWifiTab({ customer, dashboardData, onOpenNotifications , h
                         Anda Belum Tersambung ke Modem WiFi
                       </h4>
                       <p className="text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal">
-                        Untuk keamanan agar tidak diubah dari luar, pastikan HP atau laptop Anda sudah terhubung ke sinyal WiFi rumah ini terlebih dahulu.
+                        Jalur 1: Sambungkan HP ke WiFi rumah ini lalu cek ulang sambungan. Jalur 2: Jika internet/modem rumah sedang mati, gunakan data seluler untuk melapor gangguan.
                       </p>
-                      <button
-                        type="button"
-                        onClick={fetchWifiDetails}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer"
-                        style={{ background: '#2563eb' }}
-                      >
-                        <RefreshCw className={`w-3.5 h-3.5 ${fetchingWifi ? 'animate-spin' : ''}`} />
-                        <span>Cek Ulang Sambungan</span>
-                      </button>
+                      <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-xs">
+                        <button
+                          type="button"
+                          onClick={fetchWifiDetails}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer"
+                          style={{ background: '#2563eb' }}
+                        >
+                          <RefreshCw className={`w-3.5 h-3.5 ${fetchingWifi ? 'animate-spin' : ''}`} />
+                          <span>Cek Ulang</span>
+                        </button>
+                        {onNavigate && (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate('kendala')}
+                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs active:scale-95 transition cursor-pointer"
+                          >
+                            <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                            <span>Lapor Gangguan</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

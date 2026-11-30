@@ -70,10 +70,10 @@ class ZTEScraper:
         login_html = probe_text
         if not login_html:
             try:
-                r_init = session.get(f"{base_url}/", timeout=6, headers={"Connection": "close"})
+                r_init = session.get(f"{base_url}/", timeout=4, headers={"Connection": "close"})
                 login_html = r_init.text
             except Exception:
-                login_html = ""
+                return False, None
 
         # 1. Ekstraksi tag hidden input
         hidden_inputs: Dict[str, str] = {}
@@ -260,43 +260,52 @@ class ZTEScraper:
         if not res["mac_address"]:
             res["mac_address"] = cls.get_mac_from_arp(host)
 
-        # 2. SSID dari WLAN_ESSID_PATH & e8_status_wlan_info_t.gch
+        is_f663_family = any(
+            marker in f"{res.get('jenis_modem') or ''} {dev_content}".lower()
+            for marker in ("f663", "f670")
+        )
+
+        # 2. SSID dari e8_status_wlan_info_t.gch
         if not res["nama_wifi"]:
             try:
-                # Coba halaman status info WLAN (e8_status_wlan_info_t.gch) yang umum di F663/F670/GM220-S
                 r_wlan_info = session.get(f"{base_url}/getpage.gch?pid=1002&nextpage=e8_status_wlan_info_t.gch", headers=headers, timeout=8)
-                if r_wlan_info.status_code == 200 and "logout_from" not in r_wlan_info.text:
+                if r_wlan_info.status_code == 200 and "logout_from" not in r_wlan_info.text and "Frm_Logintoken" not in r_wlan_info.text:
                     txt_wlan_info = r_wlan_info.text
                     m_essid0 = re.search(r"Transfer_meaning\s*\(\s*['\"]ESSID0['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)", txt_wlan_info)
                     if m_essid0:
-                        raw_essid = m_essid0.group(1)
-                        decoded_val = cls.decode_hex_string(raw_essid)
+                        decoded_val = cls.decode_hex_string(m_essid0.group(1))
                         if decoded_val:
-                            # Jika berupa html entities &#84;&#69;...
                             decoded_val = html.unescape(decoded_val)
                             if decoded_val.strip():
                                 res["nama_wifi"] = decoded_val.strip()
+            except Exception as e:
+                logger.debug(f"Gagal membaca e8_status_wlan_info dari {host}: {e}")
 
-                if not res["nama_wifi"]:
-                    r_essid = session.get(f"{base_url}{WLAN_ESSID_PATH}", headers=headers, timeout=8)
-                    if r_essid.status_code == 200 and "logout_from" not in r_essid.text:
-                        txt_essid = html.unescape(r_essid.text)
-                        m_tm_essid = re.findall(r"Transfer_meaning\s*\(\s*['\"]ESSID['\"]\s*,\s*['\"]([^'\"]*)['\"]\s*\)", txt_essid)
-                        non_empty_essid = [x.strip() for x in m_tm_essid if x.strip()]
-                        if non_empty_essid:
-                            res["nama_wifi"] = non_empty_essid[-1]
-                        if not res["nama_wifi"]:
-                            m_var = re.search(r'var\s+ESSID\s*=\s*["\']([^"\']+)["\']', txt_essid, re.I)
-                            if m_var and m_var.group(1).strip():
-                                res["nama_wifi"] = m_var.group(1).strip()
+        # 3. Khusus ZTE F663/F670: baca pon_net_wlan_conf1_t.gch lebih dulu sebelum endpoint GM220-S
+        if is_f663_family and (not res["nama_wifi"] or not res["password_wifi"]):
+            cls._extract_pon_wlan_conf1(session, base_url, headers, host, res)
+
+        # 4. SSID & Password jalur GM220-S (net_wlan_essid_t & net_wlan_secrity_t)
+        if not is_f663_family and not res["nama_wifi"]:
+            try:
+                r_essid = session.get(f"{base_url}{WLAN_ESSID_PATH}", headers=headers, timeout=8)
+                if r_essid.status_code == 200 and "logout_from" not in r_essid.text and "Frm_Logintoken" not in r_essid.text:
+                    txt_essid = html.unescape(r_essid.text)
+                    m_tm_essid = re.findall(r"Transfer_meaning\s*\(\s*['\"]ESSID['\"]\s*,\s*['\"]([^'\"]*)['\"]\s*\)", txt_essid)
+                    non_empty_essid = [x.strip() for x in m_tm_essid if x.strip()]
+                    if non_empty_essid:
+                        res["nama_wifi"] = non_empty_essid[-1]
+                    if not res["nama_wifi"]:
+                        m_var = re.search(r'var\s+ESSID\s*=\s*["\']([^"\']+)["\']', txt_essid, re.I)
+                        if m_var and m_var.group(1).strip():
+                            res["nama_wifi"] = m_var.group(1).strip()
             except Exception as e:
                 logger.debug(f"Gagal membaca WLAN ESSID dari {host}: {e}")
 
-        # 3. Password WiFi dari WLAN_SECURITY_PATH
-        if not res["password_wifi"]:
+        if not is_f663_family and not res["password_wifi"]:
             try:
                 r_sec = session.get(f"{base_url}{WLAN_SECURITY_PATH}", headers=headers, timeout=8)
-                if r_sec.status_code == 200 and "logout_from" not in r_sec.text:
+                if r_sec.status_code == 200 and "logout_from" not in r_sec.text and "Frm_Logintoken" not in r_sec.text:
                     txt_sec = html.unescape(r_sec.text)
                     m_tm_pass = re.findall(r"Transfer_meaning\s*\(\s*['\"](?:KeyPassphrase|PreSharedKey)['\"]\s*,\s*['\"]([^'\"]*)['\"]\s*\)", txt_sec)
                     non_empty_pass = [x.strip() for x in m_tm_pass if x.strip()]
@@ -314,30 +323,14 @@ class ZTEScraper:
             except Exception as e:
                 logger.debug(f"Gagal membaca WLAN Security dari {host}: {e}")
 
-        # 4. Fallback SSID & Password dari pon_net_wlan_conf1_t.gch (ZTE F663/F670)
+        # 5. Fallback SSID & Password dari pon_net_wlan_conf1_t.gch jika jenis modem belum terdeteksi
         if not res["nama_wifi"] or not res["password_wifi"]:
-            try:
-                r_f663 = session.get(f"{base_url}/getpage.gch?pid=1002&nextpage=pon_net_wlan_conf1_t.gch", headers=headers, timeout=8)
-                if r_f663.status_code == 200 and "logout_from" not in r_f663.text:
-                    txt_f663 = html.unescape(r_f663.text)
-                    if not res["nama_wifi"]:
-                        m_f663_essid = re.findall(r"Transfer_meaning\s*\(\s*['\"]ESSID['\"]\s*,\s*['\"]([^'\"]*)['\"]\s*\)", txt_f663)
-                        non_empty_essid = [x.strip() for x in m_f663_essid if x.strip()]
-                        if non_empty_essid:
-                            res["nama_wifi"] = non_empty_essid[-1]
-
-                    if not res["password_wifi"]:
-                        m_f663_pass = re.findall(r"Transfer_meaning\s*\(\s*['\"](?:KeyPassphrase|PreSharedKey)['\"]\s*,\s*['\"]([^'\"]*)['\"]\s*\)", txt_f663)
-                        non_empty_pass = [x.strip() for x in m_f663_pass if x.strip()]
-                        if non_empty_pass:
-                            res["password_wifi"] = non_empty_pass[-1]
-            except Exception as e:
-                logger.debug(f"Gagal membaca pon_net_wlan_conf1 dari {host}: {e}")
+            cls._extract_pon_wlan_conf1(session, base_url, headers, host, res)
 
         if res["nama_wifi"]:
-            res["nama_wifi"] = cls.decode_hex_string(res["nama_wifi"])
+            res["nama_wifi"] = html.unescape(cls.decode_hex_string(res["nama_wifi"]) or "").strip() or res["nama_wifi"]
         if res["password_wifi"]:
-            res["password_wifi"] = cls.decode_hex_string(res["password_wifi"])
+            res["password_wifi"] = html.unescape(cls.decode_hex_string(res["password_wifi"]) or "").strip() or res["password_wifi"]
 
         # Fallback Heuristik Model
         if not res["jenis_modem"]:
@@ -354,6 +347,51 @@ class ZTEScraper:
                 res["jenis_modem"] = "ZTE XPON"
 
         return res
+
+    @classmethod
+    def _parse_transfer_meaning(cls, html_txt: str) -> Dict[str, str]:
+        """Mengekstrak pasangan kunci-nilai Transfer_meaning terakhir yang tidak kosong."""
+        decoded_txt = html.unescape(html_txt)
+        parsed: Dict[str, str] = {}
+        for k, v in re.findall(
+            r"Transfer_meaning\s*\(\s*['\"]([^'\"]+)['\"]\s*,\s*['\"]([^'\"]*)['\"]\s*\)",
+            decoded_txt,
+        ):
+            clean_v = html.unescape(cls.decode_hex_string(v) or "").strip()
+            if clean_v or k not in parsed:
+                parsed[k] = clean_v
+        return parsed
+
+    @classmethod
+    def _extract_pon_wlan_conf1(
+        cls,
+        session: requests.Session,
+        base_url: str,
+        headers: Dict[str, str],
+        host: str,
+        res: Dict[str, Optional[str]],
+    ) -> None:
+        """Membaca ESSID & KeyPassphrase WLAN utama pada ZTE F663/F670."""
+        try:
+            r_f663 = session.get(
+                f"{base_url}/getpage.gch?pid=1002&nextpage=pon_net_wlan_conf1_t.gch",
+                headers=headers,
+                timeout=8,
+            )
+            if (
+                r_f663.status_code == 200
+                and "logout_from" not in r_f663.text
+                and "Frm_Logintoken" not in r_f663.text
+            ):
+                tm = cls._parse_transfer_meaning(r_f663.text)
+                if not res["nama_wifi"] and tm.get("ESSID"):
+                    res["nama_wifi"] = tm["ESSID"]
+                if not res["password_wifi"]:
+                    pass_val = tm.get("KeyPassphrase") or tm.get("PreSharedKey")
+                    if pass_val:
+                        res["password_wifi"] = pass_val
+        except Exception as e:
+            logger.debug(f"Gagal membaca pon_net_wlan_conf1 dari {host}: {e}")
 
     @classmethod
     def scrape_connected_devices(cls, session: requests.Session, base_url: str, host: str) -> List[Dict[str, Any]]:
@@ -455,6 +493,42 @@ class ZTEScraper:
         return devices
 
     @classmethod
+    def _build_candidates(
+        cls,
+        user_admin: str,
+        pass_admin: str,
+        default_credentials: Optional[List[Tuple[str, str]]] = None,
+    ) -> List[Tuple[str, str]]:
+        """Menyusun daftar kredensial unik (kredensial pelanggan lebih dulu)."""
+        candidates: List[Tuple[str, str]] = []
+        if user_admin and pass_admin:
+            candidates.append((user_admin.strip(), pass_admin.strip()))
+        if default_credentials:
+            for item in default_credentials:
+                if isinstance(item, (list, tuple)) and len(item) >= 2:
+                    c_pair = (item[0].strip(), item[1].strip())
+                    if c_pair not in candidates:
+                        candidates.append(c_pair)
+        return candidates
+
+    @classmethod
+    def _login_with_candidates(
+        cls,
+        session: requests.Session,
+        base_url: str,
+        host: str,
+        candidates: List[Tuple[str, str]],
+    ) -> Tuple[bool, bool]:
+        """Mencoba login berurutan; berhenti seketika jika IP ONT tidak terjangkau."""
+        for cand_user, cand_pass in candidates:
+            ok, r_login = cls.attempt_login(session, base_url, host, cand_user, cand_pass)
+            if ok:
+                return True, False
+            if r_login is None:
+                return False, True
+        return False, False
+
+    @classmethod
     def update_wifi_credentials(
         cls,
         ip: str,
@@ -465,7 +539,7 @@ class ZTEScraper:
         default_credentials: Optional[List[Tuple[str, str]]] = None,
         dry_run: bool = True
     ) -> Dict[str, Any]:
-        """Mengubah SSID & Password WiFi modem ONT ZTE GM220-S via Web GUI."""
+        """Mengubah SSID & Password WiFi modem ONT ZTE (F663NV3A & GM220-S) via Web GUI."""
         host = ip.strip()
         base_url = f"http://{host}"
 
@@ -487,72 +561,122 @@ class ZTEScraper:
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         }
 
-        candidates = []
-        if user_admin and pass_admin:
-            candidates.append((user_admin.strip(), pass_admin.strip()))
-        if default_credentials:
-            for item in default_credentials:
-                if isinstance(item, (list, tuple)) and len(item) >= 2:
-                    c_pair = (item[0].strip(), item[1].strip())
-                    if c_pair not in candidates:
-                        candidates.append(c_pair)
-
-        ok = False
-        for cand_user, cand_pass in candidates:
-            ok, _ = cls.attempt_login(session, base_url, host, cand_user, cand_pass)
-            if ok:
-                break
-
+        candidates = cls._build_candidates(user_admin, pass_admin, default_credentials)
+        ok, unreachable = cls._login_with_candidates(session, base_url, host, candidates)
         if not ok:
             return {
                 "success": False,
-                "error_type": "AUTH_FAILED",
-                "message": f"Gagal login ke modem ONT {host} saat mencoba memperbarui WiFi. Periksa kredensial admin modem."
+                "error_type": "UNREACHABLE" if unreachable else "AUTH_FAILED",
+                "message": (
+                    f"Modem ONT {host} tidak terjangkau saat mencoba memperbarui WiFi."
+                    if unreachable
+                    else f"Gagal login ke modem ONT {host} saat mencoba memperbarui WiFi. Periksa kredensial admin modem."
+                ),
             }
 
-        if new_ssid:
+        try:
+            pon_url = f"{base_url}/getpage.gch?pid=1002&nextpage=pon_net_wlan_conf1_t.gch"
+            is_pon_wlan = False
+            pon_html = ""
             try:
-                r_essid = session.get(f"{base_url}{WLAN_ESSID_PATH}", headers=headers, timeout=8)
-                token_match = re.search(r'session_token\s*=\s*[\'"](\d+)[\'"]', r_essid.text)
+                r_pon = session.get(pon_url, headers=headers, timeout=8)
+                if (
+                    r_pon.status_code == 200
+                    and "Frm_Logintoken" not in r_pon.text
+                    and ("IF_PSKTAG" in r_pon.text or "WLAN_SSID0" in r_pon.text or "KeyPassphrase" in r_pon.text)
+                ):
+                    is_pon_wlan = True
+                    pon_html = r_pon.text
+            except Exception:
+                is_pon_wlan = False
+
+            if is_pon_wlan:
+                tm = cls._parse_transfer_meaning(pon_html)
+                token_match = re.search(r'session_token\s*=\s*[\'"]([^\'"]+)[\'"]', pon_html)
                 session_token = token_match.group(1) if token_match else ""
 
-                payload_ssid = {
+                target_ssid = new_ssid.strip() if new_ssid else (tm.get("ESSID") or "")
+                target_pass = new_wifi_password.strip() if new_wifi_password else (tm.get("KeyPassphrase") or tm.get("PreSharedKey") or "")
+                beacon_type = tm.get("BeaconType") or "WPAand11i"
+                if new_wifi_password and beacon_type not in ("WPA", "11i", "WPAand11i"):
+                    beacon_type = "WPAand11i"
+
+                payload_pon = {
                     "IF_ACTION": "apply",
                     "IF_CONFIGTAG": "Y",
-                    "IF_VIEWID": "IGD.LD1.WLAN1",
-                    "Enable": "1",
-                    "ESSID": new_ssid.strip(),
-                    "ESSIDHideEnable": "0",
-                    "MaxUserNum": "32",
-                    "_SESSION_TOKEN": session_token
+                    "IF_PSKTAG": "Y" if (new_wifi_password or beacon_type in ("WPA", "11i", "WPAand11i")) else "N",
+                    "IF_WEPKEYTAG": "N",
+                    "IF_VIEWID": tm.get("WLAN_SSID0") or tm.get("IF_VIEWID") or "IGD.LD1.WLAN1",
+                    "Enable": tm.get("Enable") or "1",
+                    "ESSID": target_ssid,
+                    "ESSIDHideEnable": tm.get("ESSIDHideEnable") or "0",
+                    "MaxUserNum": tm.get("MaxUserNum") or "16",
+                    "BeaconType": beacon_type,
+                    "WPAAuthMode": tm.get("WPAAuthMode") or "PSKAuthentication",
+                    "11iAuthMode": tm.get("11iAuthMode") or "PSKAuthentication",
+                    "WPAEncryptType": tm.get("WPAEncryptType") or "TKIPandAESEncryption",
+                    "11iEncryptType": tm.get("11iEncryptType") or "TKIPandAESEncryption",
+                    "KeyPassphrase": target_pass,
+                    "WPAGroupRekey": tm.get("WPAGroupRekey") or "0",
+                    "_SESSION_TOKEN": session_token,
                 }
-                session.post(f"{base_url}{WLAN_ESSID_PATH}", data=payload_ssid, headers=headers, timeout=12)
-            except Exception as e:
-                return {"success": False, "message": f"Gagal mengirim SSID baru ke modem: {str(e)}"}
+                r_post = session.post(pon_url, data=payload_pon, headers=headers, timeout=12)
+                if r_post.status_code != 200 or "Frm_Logintoken" in r_post.text:
+                    return {"success": False, "message": "Sesi modem terputus saat menyimpan konfigurasi WiFi."}
+                post_tm = cls._parse_transfer_meaning(r_post.text)
+                err_str = (post_tm.get("IF_ERRORSTR") or "SUCC").upper()
+                if err_str != "SUCC":
+                    return {"success": False, "message": f"Modem menolak perubahan WiFi ({post_tm.get('IF_ERRORSTR')})."}
+            else:
+                if new_ssid:
+                    try:
+                        r_essid = session.get(f"{base_url}{WLAN_ESSID_PATH}", headers=headers, timeout=8)
+                        token_match = re.search(r'session_token\s*=\s*[\'"]([^\'"]+)[\'"]', r_essid.text)
+                        session_token = token_match.group(1) if token_match else ""
 
-        if new_wifi_password:
-            try:
-                r_sec = session.get(f"{base_url}{WLAN_SECURITY_PATH}", headers=headers, timeout=8)
-                token_match_sec = re.search(r'session_token\s*=\s*[\'"](\d+)[\'"]', r_sec.text)
-                session_token_sec = token_match_sec.group(1) if token_match_sec else ""
+                        payload_ssid = {
+                            "IF_ACTION": "apply",
+                            "IF_CONFIGTAG": "Y",
+                            "IF_VIEWID": "IGD.LD1.WLAN1",
+                            "Enable": "1",
+                            "ESSID": new_ssid.strip(),
+                            "ESSIDHideEnable": "0",
+                            "MaxUserNum": "32",
+                            "_SESSION_TOKEN": session_token
+                        }
+                        r_p1 = session.post(f"{base_url}{WLAN_ESSID_PATH}", data=payload_ssid, headers=headers, timeout=12)
+                        if r_p1.status_code != 200 or "Frm_Logintoken" in r_p1.text:
+                            return {"success": False, "message": "Sesi modem terputus saat menyimpan SSID WiFi."}
+                    except Exception as e:
+                        return {"success": False, "message": f"Gagal mengirim SSID baru ke modem: {str(e)}"}
 
-                payload_sec = {
-                    "IF_ACTION": "apply",
-                    "IF_CONFIGTAG": "Y",
-                    "IF_PSKTAG": "Y",
-                    "IF_VIEWID": "IGD.LD1.WLAN1",
-                    "BeaconType": "WPAand11i",
-                    "WPAAuthMode": "PSKAuthentication",
-                    "11iAuthMode": "PSKAuthentication",
-                    "WPAEncryptType": "TKIPandAESEncryption",
-                    "11iEncryptType": "TKIPandAESEncryption",
-                    "KeyPassphrase": new_wifi_password.strip(),
-                    "WPAGroupRekey": "0",
-                    "_SESSION_TOKEN": session_token_sec
-                }
-                session.post(f"{base_url}{WLAN_SECURITY_PATH}", data=payload_sec, headers=headers, timeout=12)
-            except Exception as e:
-                return {"success": False, "message": f"Gagal mengirim Password WiFi baru ke modem: {str(e)}"}
+                if new_wifi_password:
+                    try:
+                        r_sec = session.get(f"{base_url}{WLAN_SECURITY_PATH}", headers=headers, timeout=8)
+                        token_match_sec = re.search(r'session_token\s*=\s*[\'"]([^\'"]+)[\'"]', r_sec.text)
+                        session_token_sec = token_match_sec.group(1) if token_match_sec else ""
+
+                        payload_sec = {
+                            "IF_ACTION": "apply",
+                            "IF_CONFIGTAG": "Y",
+                            "IF_PSKTAG": "Y",
+                            "IF_VIEWID": "IGD.LD1.WLAN1",
+                            "BeaconType": "WPAand11i",
+                            "WPAAuthMode": "PSKAuthentication",
+                            "11iAuthMode": "PSKAuthentication",
+                            "WPAEncryptType": "TKIPandAESEncryption",
+                            "11iEncryptType": "TKIPandAESEncryption",
+                            "KeyPassphrase": new_wifi_password.strip(),
+                            "WPAGroupRekey": "0",
+                            "_SESSION_TOKEN": session_token_sec
+                        }
+                        r_p2 = session.post(f"{base_url}{WLAN_SECURITY_PATH}", data=payload_sec, headers=headers, timeout=12)
+                        if r_p2.status_code != 200 or "Frm_Logintoken" in r_p2.text:
+                            return {"success": False, "message": "Sesi modem terputus saat menyimpan Password WiFi."}
+                    except Exception as e:
+                        return {"success": False, "message": f"Gagal mengirim Password WiFi baru ke modem: {str(e)}"}
+        finally:
+            cls.logout(session, base_url, host)
 
         return {
             "success": True,
@@ -584,82 +708,136 @@ class ZTEScraper:
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
         }
 
-        candidates = []
-        if user_admin and pass_admin:
-            candidates.append((user_admin.strip(), pass_admin.strip()))
-        if default_credentials:
-            for item in default_credentials:
-                if isinstance(item, (list, tuple)) and len(item) >= 2:
-                    c_pair = (item[0].strip(), item[1].strip())
-                    if c_pair not in candidates:
-                        candidates.append(c_pair)
-
-        ok = False
-        for cand_user, cand_pass in candidates:
-            ok, _ = cls.attempt_login(session, base_url, host, cand_user, cand_pass)
-            if ok:
-                break
-
+        candidates = cls._build_candidates(user_admin, pass_admin, default_credentials)
+        ok, unreachable = cls._login_with_candidates(session, base_url, host, candidates)
         if not ok:
-            return {"success": False, "message": f"Gagal login ke modem ONT {host} saat mengatur filter MAC."}
+            return {
+                "success": False,
+                "message": (
+                    f"Modem ONT {host} tidak terjangkau saat mengatur filter MAC."
+                    if unreachable
+                    else f"Gagal login ke modem ONT {host} saat mengatur filter MAC."
+                ),
+            }
 
         try:
-            r_page = session.get(f"{base_url}/getpage.gch?pid=1002&nextpage=sec_macfilter_conf_t.gch", headers=headers, timeout=8)
-            token_match = re.search(r'session_token\s*=\s*[\'"](\d+)[\'"]', r_page.text)
-            session_token = token_match.group(1) if token_match else ""
+            endpoint = f"{base_url}/getpage.gch?pid=1002&nextpage=sec_macfilter_conf_t.gch"
+            r_page = session.get(endpoint, headers=headers, timeout=8)
+            page_html = r_page.text
 
-            existing_macs = re.findall(
-                r'Transfer_meaning\s*\(\s*[\'"]SrcMacAddr([0-9]*)[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*\)',
-                r_page.text
-            )
+            def _extract_tok(html_txt: str) -> str:
+                m = re.search(r'session_token\s*=\s*[\'"](\d+)[\'"]', html_txt)
+                return m.group(1) if m else ""
 
-            normalized_existing = {}
-            for idx_str, raw_m in existing_macs:
-                norm = raw_m.replace(r"\x3a", ":").replace(r"\x3A", ":").lower()
-                real_idx = int(idx_str) if idx_str else 0
-                normalized_existing[norm] = real_idx
+            def _extract_mac_map(html_txt: str) -> Dict[str, int]:
+                rows = re.findall(
+                    r'Transfer_meaning\s*\(\s*[\'"](?:Src)?MacAddr([0-9]+)[\'"]\s*,\s*[\'"]([^\'"]+)[\'"]\s*\)',
+                    html_txt
+                )
+                mapping: Dict[str, int] = {}
+                for idx_str, raw_m in rows:
+                    norm = raw_m.replace(r"\x3a", ":").replace(r"\x3A", ":").strip().lower()
+                    if norm and norm != "00:00:00:00:00:00":
+                        mapping[norm] = int(idx_str)
+                return mapping
+
+            session_token = _extract_tok(page_html)
+            is_f663_schema = "BlackModeset" in page_html or "BlackMode" in page_html
+            normalized_existing = _extract_mac_map(page_html)
 
             if block:
                 if mac_clean in normalized_existing:
                     return {"success": True, "message": f"MAC {mac_address} sudah aktif diblokir pada modem."}
 
-                payload_enable = {
-                    "IF_ACTION": "basic_apply",
-                    "MacFilterEnable": "1",
-                    "MacFilterTarget": "Discard",
-                    "_SESSION_TOKEN": session_token
-                }
-                session.post(f"{base_url}/getpage.gch?pid=1002&nextpage=sec_macfilter_conf_t.gch", data=payload_enable, headers=headers, timeout=10)
+                if is_f663_schema:
+                    curr_mode_match = re.search(r'Transfer_meaning\s*\(\s*[\'"]BlackModeset[\'"]\s*,\s*[\'"]([0-9]+)[\'"]\s*\)', page_html)
+                    curr_mode = curr_mode_match.group(1) if curr_mode_match else "0"
+                    if curr_mode != "1":
+                        r_enable = session.post(
+                            endpoint,
+                            data={
+                                "IF_ACTION": "basic_apply",
+                                "IF_INDEX": "",
+                                "BlackModeset": "1",
+                                "ZTE": "0",
+                                "_SESSION_TOKEN": session_token,
+                            },
+                            headers=headers,
+                            timeout=10,
+                        )
+                        session_token = _extract_tok(r_enable.text) or session_token
 
-                payload_rule = {
-                    "IF_ACTION": "new",
-                    "IF_INDEX": "-1",
-                    "Enable": "1",
-                    "Type": "Bridge+Route",
-                    "Protocol": "ALL",
-                    "SrcMacAddr": mac_clean,
-                    "DstMacAddr": "00:00:00:00:00:00",
-                    "MacFilterTarget": "Discard",
-                    "MacFilterEnable": "1",
-                    "_SESSION_TOKEN": session_token
-                }
-                session.post(f"{base_url}/getpage.gch?pid=1002&nextpage=sec_macfilter_conf_t.gch", data=payload_rule, headers=headers, timeout=10)
+                    r_add = session.post(
+                        endpoint,
+                        data={
+                            "IF_ACTION": "new",
+                            "IF_INDEX": "-1",
+                            "BlackModeset": "1",
+                            "BlackMode": "1",
+                            "MacAddr": mac_clean,
+                            "_SESSION_TOKEN": session_token,
+                        },
+                        headers=headers,
+                        timeout=10,
+                    )
+                    updated_map = _extract_mac_map(r_add.text)
+                    if mac_clean not in updated_map:
+                        return {"success": False, "message": f"Modem {host} menolak penambahan MAC Filter untuk {mac_address}."}
+                else:
+                    r_enable = session.post(
+                        endpoint,
+                        data={
+                            "IF_ACTION": "basic_apply",
+                            "MacFilterEnable": "1",
+                            "MacFilterTarget": "Discard",
+                            "_SESSION_TOKEN": session_token,
+                        },
+                        headers=headers,
+                        timeout=10,
+                    )
+                    session_token = _extract_tok(r_enable.text) or session_token
+                    session.post(
+                        endpoint,
+                        data={
+                            "IF_ACTION": "new",
+                            "IF_INDEX": "-1",
+                            "Enable": "1",
+                            "Type": "Bridge+Route",
+                            "Protocol": "ALL",
+                            "SrcMacAddr": mac_clean,
+                            "DstMacAddr": "00:00:00:00:00:00",
+                            "MacFilterTarget": "Discard",
+                            "MacFilterEnable": "1",
+                            "_SESSION_TOKEN": session_token,
+                        },
+                        headers=headers,
+                        timeout=10,
+                    )
                 return {"success": True, "message": f"Perangkat MAC {mac_address} berhasil diblokir secara fisik di modem ONT."}
             else:
                 if mac_clean not in normalized_existing:
                     return {"success": True, "message": f"MAC {mac_address} tidak ditemukan dalam daftar blokir modem."}
 
                 del_idx = normalized_existing[mac_clean]
-                payload_del = {
-                    "IF_ACTION": "delete",
-                    "IF_INDEX": str(del_idx),
-                    "_SESSION_TOKEN": session_token
-                }
-                session.post(f"{base_url}/getpage.gch?pid=1002&nextpage=sec_macfilter_conf_t.gch", data=payload_del, headers=headers, timeout=10)
+                session.post(
+                    endpoint,
+                    data={
+                        "IF_ACTION": "delete",
+                        "IF_INDEX": str(del_idx),
+                        "_SESSION_TOKEN": session_token,
+                    },
+                    headers=headers,
+                    timeout=10,
+                )
                 return {"success": True, "message": f"Blokir perangkat MAC {mac_address} berhasil dibuka pada modem ONT."}
 
         except Exception as e:
             return {"success": False, "message": f"Gagal mengeksekusi filter MAC modem: {str(e)}"}
+        finally:
+            try:
+                cls.logout(session, base_url, host)
+            except Exception:
+                pass
 
     @classmethod
     def logout(cls, session: requests.Session, base_url: str, host: str) -> bool:

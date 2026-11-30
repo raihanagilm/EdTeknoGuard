@@ -21,6 +21,7 @@ export function SpeedTestModal({
   latencyValue = null,
   customer = null,
   onProbeSignal = null,
+  onReportIssue = null,
   onTestComplete = null
 }) {
   // 'idle' | 'ping' | 'download' | 'upload' | 'completed' | 'error'
@@ -403,7 +404,7 @@ export function SpeedTestModal({
     try {
       let isConnected = false;
       // 1. Panggil API wifi portal untuk deteksi status sambungan riil
-      const res = await fetch('/portal/api/wifi');
+      const res = await fetch('/portal/api/wifi', { credentials: 'include' });
       if (res.ok) {
         const json = await res.json();
         if (json.ok && json.is_connected_to_home_wifi !== undefined) {
@@ -482,6 +483,7 @@ export function SpeedTestModal({
         };
         const saveRes = await fetch('/portal/api/speedtest/save', {
           method: 'POST',
+          credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
@@ -771,19 +773,29 @@ export function SpeedTestModal({
               Anda Belum Tersambung ke Modem WiFi
             </h4>
             <p className="text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal">
-              Pengujian speed test ini khusus mengukur bandwidth riil modem router Anda. Pastikan HP atau laptop Anda sudah terhubung ke WiFi rumah ini terlebih dahulu.
+              Jalur 1: Sambungkan HP ke WiFi rumah untuk uji speed riil modem. Jalur 2: Jika internet/WiFi rumah sedang mati, laporkan kendala lewat data seluler.
             </p>
-            <div className="flex items-center gap-2 w-full max-w-xs">
+            <div className="flex flex-wrap items-center gap-2 w-full max-w-xs">
               <button
                 type="button"
                 onClick={handleRecheckConnection}
                 disabled={checkingWifi}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50"
                 style={{ background: '#2563eb' }}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${checkingWifi ? 'animate-spin' : ''}`} />
-                <span>Cek Ulang Sambungan</span>
+                <span>Cek Ulang</span>
               </button>
+              {onReportIssue && (
+                <button
+                  type="button"
+                  onClick={onReportIssue}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs transition active:scale-95 cursor-pointer"
+                >
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>Lapor Kendala</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onClose}

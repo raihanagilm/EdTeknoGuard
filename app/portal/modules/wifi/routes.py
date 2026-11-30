@@ -31,20 +31,61 @@ def portal_wifi_get(request: Request, db: Session = Depends(get_portal_db)):
     nama_wifi_db = (pelanggan.nama_wifi or (perangkat.nama_wifi if perangkat else None) or "").strip()
     pass_wifi_db = (pelanggan.password_wifi or (perangkat.password_wifi if perangkat else None) or "").strip()
 
-    # Sinkronisasi on-demand SSID dari modem jika di DB masih kosong / default
-    if not nama_wifi_db and ip_target:
+    # Sinkronisasi on-demand SSID & Password WiFi dari modem jika di DB masih kosong
+    if (not nama_wifi_db or not pass_wifi_db) and (ip_target or is_home_wifi):
+        sync_ips = []
+        if ip_target:
+            sync_ips.append(ip_target)
+        if is_home_wifi and "192.168.1.1" not in sync_ips:
+            sync_ips.append("192.168.1.1")
+
         try:
-            from app.services.ont_scraper_service import ONTScraperService
-            u_ont = pelanggan.user_admin or "admin"
-            p_ont = pelanggan.pass_admin or "admin"
-            dev_data = ONTScraperService.extract_device_and_wifi_data(None, f"http://{ip_target}", ip_target)
-            if dev_data.get("nama_wifi"):
-                nama_wifi_db = dev_data["nama_wifi"]
-                pelanggan.nama_wifi = nama_wifi_db
-                if perangkat:
-                    perangkat.nama_wifi = nama_wifi_db
-                db.commit()
-                db.refresh(pelanggan)
+            import requests
+            from app.services.scraper.zte_scraper import ZTEScraper
+
+            cred_candidates = []
+            if getattr(pelanggan, "user_admin", None) and getattr(pelanggan, "pass_admin", None):
+                cred_candidates.append((pelanggan.user_admin.strip(), pelanggan.pass_admin.strip()))
+            for dc in PortalCustomerService.get_default_modem_credentials(db):
+                if dc not in cred_candidates:
+                    cred_candidates.append(dc)
+
+            for m_ip in sync_ips:
+                base_url = f"http://{m_ip}"
+                sess = requests.Session()
+                logged_in = False
+                try:
+                    for u_cand, p_cand in cred_candidates:
+                        ok_login, r_login = ZTEScraper.attempt_login(sess, base_url, m_ip, u_cand, p_cand)
+                        if ok_login:
+                            logged_in = True
+                            break
+                        if r_login is None:
+                            break
+                    if not logged_in:
+                        continue
+
+                    dev_data = ZTEScraper.extract_device_and_wifi_data(sess, base_url, m_ip)
+                    changed = False
+                    if not nama_wifi_db and dev_data.get("nama_wifi"):
+                        nama_wifi_db = dev_data["nama_wifi"]
+                        pelanggan.nama_wifi = nama_wifi_db
+                        if perangkat:
+                            perangkat.nama_wifi = nama_wifi_db
+                        changed = True
+                    if not pass_wifi_db and dev_data.get("password_wifi"):
+                        pass_wifi_db = dev_data["password_wifi"]
+                        pelanggan.password_wifi = pass_wifi_db
+                        if perangkat:
+                            perangkat.password_wifi = pass_wifi_db
+                        changed = True
+                    if changed:
+                        db.commit()
+                        db.refresh(pelanggan)
+                    break
+                finally:
+                    if logged_in:
+                        ZTEScraper.logout(sess, base_url, m_ip)
         except Exception:
             pass
 
@@ -105,7 +146,7 @@ async def portal_wifi_change(request: Request, db: Session = Depends(get_portal_
     target_modem_ips = []
     if ip_target:
         target_modem_ips.append(ip_target)
-    else:
+    if "192.168.1.1" not in target_modem_ips:
         target_modem_ips.append("192.168.1.1")
 
     user_ont = pelanggan.user_admin or "admin"

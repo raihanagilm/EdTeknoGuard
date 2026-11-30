@@ -137,5 +137,102 @@ class TestScraperModules(unittest.TestCase):
         # Login dicoba 2 kali (berhasil di percobaan kedua)
         self.assertEqual(mock_login.call_count, 2)
 
+    def test_f663_extract_device_and_wifi_data_reads_keypassphrase(self):
+        """Memastikan ekstraksi SSID & KeyPassphrase F663NV3A membaca pon_net_wlan_conf1_t.gch."""
+        dev_html = "<table><tr><td>MAC</td><td>94:BF:80:34:59:4C</td></tr><tr><td>Model Name</td><td>F663NV3A</td></tr></table>"
+        wlan_info_html = "<script>Transfer_meaning('ESSID0','NOC\\x20ROOM');</script>"
+        pon_conf_html = (
+            "<script>"
+            "Transfer_meaning('WLAN_SSID0','IGD\\x2eLD1\\x2eWLAN1');"
+            "Transfer_meaning('ESSID','NOC\\x20ROOM');"
+            "Transfer_meaning('KeyPassphrase','12345679');"
+            "</script>"
+        )
+
+        mock_sess = MagicMock()
+
+        def fake_get(url, **_kwargs):
+            resp = MagicMock(status_code=200)
+            if "status_dev_info_t.gch" in url:
+                resp.text = dev_html
+            elif "e8_status_wlan_info_t.gch" in url:
+                resp.text = wlan_info_html
+            elif "pon_net_wlan_conf1_t.gch" in url:
+                resp.text = pon_conf_html
+            elif "net_wlan_secrity_t.gch" in url:
+                raise AssertionError("Endpoint GM220-S tidak boleh dipanggil untuk model F663NV3A")
+            else:
+                resp.text = ""
+            return resp
+
+        mock_sess.get.side_effect = fake_get
+        res = ZTEScraper.extract_device_and_wifi_data(mock_sess, "http://10.10.2.51", "10.10.2.51")
+
+        self.assertEqual(res["mac_address"], "94:BF:80:34:59:4C")
+        self.assertEqual(res["jenis_modem"], "F663NV3A")
+        self.assertEqual(res["nama_wifi"], "NOC ROOM")
+        self.assertEqual(res["password_wifi"], "12345679")
+
+    @patch("app.services.scraper.zte_scraper.ZTEScraper.logout", return_value=True)
+    @patch("app.services.scraper.zte_scraper.ZTEScraper.attempt_login")
+    def test_f663_update_wifi_credentials_posts_pon_wlan_conf1(self, mock_login, mock_logout):
+        """Memastikan pembaruan SSID & Password pada F663NV3A memposting form pon_net_wlan_conf1_t.gch."""
+        pon_get_html = (
+            "<form name='fSubmit'></form>"
+            "<script>"
+            "session_token = \"7617749655382830\";"
+            "Transfer_meaning('WLAN_SSID0','IGD\\x2eLD1\\x2eWLAN1');"
+            "Transfer_meaning('IF_VIEWID','IGD\\x2eLD1\\x2eWLAN1');"
+            "Transfer_meaning('Enable','1');"
+            "Transfer_meaning('ESSID','NOC\\x20ROOM');"
+            "Transfer_meaning('ESSIDHideEnable','0');"
+            "Transfer_meaning('MaxUserNum','16');"
+            "Transfer_meaning('BeaconType','WPAand11i');"
+            "Transfer_meaning('WPAAuthMode','PSKAuthentication');"
+            "Transfer_meaning('11iAuthMode','PSKAuthentication');"
+            "Transfer_meaning('WPAEncryptType','TKIPandAESEncryption');"
+            "Transfer_meaning('11iEncryptType','TKIPandAESEncryption');"
+            "Transfer_meaning('KeyPassphrase','12345679');"
+            "Transfer_meaning('WPAGroupRekey','0');"
+            "</script>"
+        )
+        pon_post_ok = "<script>Transfer_meaning('IF_ERRORSTR','SUCC');</script>"
+
+        posted_calls = []
+
+        def fake_get(self_sess, url, **_kwargs):
+            resp = MagicMock(status_code=200)
+            resp.text = pon_get_html if "pon_net_wlan_conf1_t.gch" in url else ""
+            return resp
+
+        def fake_post(self_sess, url, data=None, **_kwargs):
+            posted_calls.append((url, data))
+            resp = MagicMock(status_code=200, text=pon_post_ok)
+            return resp
+
+        mock_login.return_value = (True, MagicMock(status_code=200, text="template.gch"))
+        with patch("requests.Session.get", new=fake_get), patch("requests.Session.post", new=fake_post):
+            res = ZTEScraper.update_wifi_credentials(
+                ip="10.10.2.51",
+                user_admin="superadmin",
+                pass_admin="suportadmin",
+                new_ssid="NOC ROOM",
+                new_wifi_password="PasswordBaru99",
+                dry_run=False,
+            )
+
+        self.assertTrue(res["success"])
+        self.assertEqual(len(posted_calls), 1)
+        post_url, post_data = posted_calls[0]
+        self.assertIn("pon_net_wlan_conf1_t.gch", post_url)
+        self.assertEqual(post_data["IF_ACTION"], "apply")
+        self.assertEqual(post_data["IF_CONFIGTAG"], "Y")
+        self.assertEqual(post_data["IF_PSKTAG"], "Y")
+        self.assertEqual(post_data["IF_VIEWID"], "IGD.LD1.WLAN1")
+        self.assertEqual(post_data["ESSID"], "NOC ROOM")
+        self.assertEqual(post_data["KeyPassphrase"], "PasswordBaru99")
+        self.assertEqual(post_data["_SESSION_TOKEN"], "7617749655382830")
+        self.assertTrue(mock_logout.called)
+
 if __name__ == "__main__":
     unittest.main()
