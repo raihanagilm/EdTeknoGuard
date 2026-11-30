@@ -1,12 +1,14 @@
 # PROGRESS.md — Status Pelacakan Sesi & Keberlanjutan Sistem
 
 ## Current State
-- Last commit: ead9731
-- Test status: passing (Vite production build `index-km4jbeFD.js` built in 1.17s, `oxlint` 0 errors pada `PortalCustomerApp.jsx` & `portalApi.js`, 20 pytest passed pada suite inti + `test_portal_fcm_token_binding.py`)
-- Active module: Optimasi Performa Beranda MyTekno (`PortalCustomerApp.jsx`, `portalApi.js`) & Layar Offline `EdTeknoGuard-Android`
+- Last commit: b4307e9
+- Test status: passing (Vite production build `index-BVJR40F7.js` built in 1.56s, `oxlint` 0 warnings/errors pada `PortalToastNotification.jsx`, 20 pytest passed)
+- Active module: Penyeragaman Posisi Toast Portal MyTekno (`PortalToastNotification.jsx`)
 - Baseline: Green
 
 ## In Progress
+- Selesai & Terverifikasi (PASS) — Penyeragaman Posisi `PortalToastNotification` MyTekno:
+  - Merender [PortalToastNotification.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/common/PortalToastNotification.jsx) melalui `createPortal(..., document.body)` dengan `position: fixed` tepat di atas menu bawah (`bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]` pada mobile dan `sm:bottom-[calc(4.5rem+4dvh)]` pada desktop) agar posisinya 100% seragam di seluruh tab (`Profil`, `Kendala`, `WiFi`).
 - Selesai & Terverifikasi (PASS) — Optimasi Pemuatan Beranda MyTekno & Layar Offline Android:
   - Optimasi Beranda Portal MyTekno di [PortalCustomerApp.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/PortalCustomerApp.jsx) & [portalApi.js](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/services/portalApi.js): paralelisasi `me()` + `dashboard` saat inisialisasi, penghapusan pemicu berantai `dashboardData` pada `refreshUnreadStatus`, *in-flight guard* anti-duplikasi request, serta `AbortController` timeout (10 detik default, 20 detik untuk probe/scan ONT).
   - Pembaruan layar offline native Android di `EdTeknoGuard-Android` (`activity_main.xml` berlatar terang + `@drawable/mascot_terkejut`, serta `MainActivity.kt` dengan cek `ConnectivityManager`, flag `hasMainFrameError`, dan pembersihan `about:blank` agar `"Webpage not available"` tidak pernah tampil).

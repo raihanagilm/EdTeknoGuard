@@ -46681,12 +46681,12 @@ function PortalToastNotification({ show, message, type = "success", title, durat
 	const current = config[type] || config.info;
 	const IconComponent = current.Icon;
 	const displayTitle = title || current.defaultTitle;
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+	const toastNode = /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		role: "alert",
 		"aria-live": "polite",
-		className: "absolute bottom-16 inset-x-0 mx-auto w-[calc(100%-2rem)] max-w-[300px] z-50 pointer-events-auto transition-all duration-200 animate-in fade-in slide-in-from-bottom-2",
+		className: "fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.5rem+4dvh)] inset-x-0 mx-auto w-[calc(100%-2rem)] max-w-[360px] z-[9999] pointer-events-auto transition-all duration-200 animate-in fade-in slide-in-from-bottom-2",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: `px-3 py-2 rounded-xl shadow-lg shadow-slate-950/20 border backdrop-blur-md flex items-center gap-2.5 ${current.bgClass}`,
+			className: `px-3 py-2.5 rounded-xl shadow-lg shadow-slate-950/20 border backdrop-blur-md flex items-center gap-2.5 ${current.bgClass}`,
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "p-1 rounded-md bg-white/10 shrink-0",
@@ -46708,14 +46708,19 @@ function PortalToastNotification({ show, message, type = "success", title, durat
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 					type: "button",
 					onClick: onClose,
-					className: "p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0",
+					className: "p-1.5 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0",
 					title: "Tutup Notifikasi",
 					"aria-label": "Tutup Notifikasi",
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3 h-3" })
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+						className: "w-3.5 h-3.5",
+						"aria-hidden": "true"
+					})
 				})
 			]
 		})
 	});
+	if (typeof document === "undefined") return toastNode;
+	return (0, import_react_dom.createPortal)(toastNode, document.body);
 }
 //#endregion
 //#region src/portal/components/common/PortalPagination.jsx

@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
 
 /**
@@ -70,14 +71,14 @@ export function PortalToastNotification({
   const IconComponent = current.Icon;
   const displayTitle = title || current.defaultTitle;
 
-  return (
+  const toastNode = (
     <div
       role="alert"
       aria-live="polite"
-      className="absolute bottom-16 inset-x-0 mx-auto w-[calc(100%-2rem)] max-w-[300px] z-50 pointer-events-auto transition-all duration-200 animate-in fade-in slide-in-from-bottom-2"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.5rem+4dvh)] inset-x-0 mx-auto w-[calc(100%-2rem)] max-w-[360px] z-[9999] pointer-events-auto transition-all duration-200 animate-in fade-in slide-in-from-bottom-2"
     >
       <div
-        className={`px-3 py-2 rounded-xl shadow-lg shadow-slate-950/20 border backdrop-blur-md flex items-center gap-2.5 ${current.bgClass}`}
+        className={`px-3 py-2.5 rounded-xl shadow-lg shadow-slate-950/20 border backdrop-blur-md flex items-center gap-2.5 ${current.bgClass}`}
       >
         <div className="p-1 rounded-md bg-white/10 shrink-0">
           <IconComponent className={`w-3.5 h-3.5 ${current.iconClass}`} aria-hidden="true" />
@@ -91,15 +92,18 @@ export function PortalToastNotification({
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+          className="p-1.5 rounded-md text-white/60 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
           title="Tutup Notifikasi"
           aria-label="Tutup Notifikasi"
         >
-          <X className="w-3 h-3" />
+          <X className="w-3.5 h-3.5" aria-hidden="true" />
         </button>
       </div>
     </div>
   );
+
+  if (typeof document === 'undefined') return toastNode;
+  return createPortal(toastNode, document.body);
 }
 
 export default PortalToastNotification;
