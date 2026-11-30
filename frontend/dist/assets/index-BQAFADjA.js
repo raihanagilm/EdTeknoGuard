@@ -46806,9 +46806,15 @@ function PortalPagination({ currentPage = 1, totalPages = 1, onPageChange, class
 }
 //#endregion
 //#region src/portal/components/tickets/PortalTicketsTab.jsx
+var _cachedTicketsState = {
+	idPelanggan: null,
+	tickets: null
+};
 function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnreadNotifications }) {
-	const [tickets, setTickets] = (0, import_react.useState)([]);
-	const [loading, setLoading] = (0, import_react.useState)(true);
+	const activeCustomerId = customer?.id_pelanggan || null;
+	const hasCached = Boolean(activeCustomerId && _cachedTicketsState.idPelanggan === activeCustomerId && Array.isArray(_cachedTicketsState.tickets));
+	const [tickets, setTickets] = (0, import_react.useState)(() => hasCached ? _cachedTicketsState.tickets : []);
+	const [loading, setLoading] = (0, import_react.useState)(() => !hasCached);
 	const [showCreateModal, setShowCreateModal] = (0, import_react.useState)(false);
 	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
 	const [currentPage, setCurrentPage] = (0, import_react.useState)(1);
@@ -46833,11 +46839,17 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 			title
 		});
 	};
-	const fetchTickets = async () => {
-		setLoading(true);
+	const fetchTickets = async (silent = false) => {
+		if (!silent) setLoading(true);
 		try {
 			const res = await PortalKendalaService.list();
-			if (res.ok && res.data?.tickets) setTickets(res.data.tickets);
+			if (res.ok && res.data?.tickets) {
+				setTickets(res.data.tickets);
+				if (activeCustomerId) _cachedTicketsState = {
+					idPelanggan: activeCustomerId,
+					tickets: res.data.tickets
+				};
+			}
 		} catch (e) {
 			console.error(e);
 		} finally {
@@ -46845,8 +46857,8 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 		}
 	};
 	(0, import_react.useEffect)(() => {
-		fetchTickets();
-	}, []);
+		fetchTickets(hasCached);
+	}, [activeCustomerId]);
 	(0, import_react.useEffect)(() => {
 		if (!ticketToDelete && !showCreateModal) return;
 		const handleKeyDown = (e) => {
@@ -46877,7 +46889,7 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 				showToast("Keluhan Anda berhasil dikirim ke teknisi piket NOC!", "success", "Tiket Terkirim");
 				setDeskripsi("");
 				setShowCreateModal(false);
-				fetchTickets();
+				fetchTickets(true);
 			} else showToast(res.data?.message || "Gagal mengirim tiket keluhan.", "error");
 		} catch (err) {
 			showToast("Gagal menghubungi server.", "error");
@@ -46892,7 +46904,7 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 			if (res.ok && res.data?.ok) {
 				showToast(res.data.message || "Tiket keluhan berhasil dihapus.", "info", "Tiket Dihapus");
 				setTicketToDelete(null);
-				fetchTickets();
+				fetchTickets(true);
 			} else showToast(res.data?.message || "Gagal menghapus tiket keluhan.", "error");
 		} catch (err) {
 			showToast("Gagal menghubungi server.", "error");
@@ -50317,11 +50329,7 @@ function PortalCustomerApp() {
 	};
 	(0, import_react.useEffect)(() => {
 		if (isAuthenticated && customer?.id_pelanggan) refreshUnreadStatus();
-	}, [
-		isAuthenticated,
-		customer?.id_pelanggan,
-		activeTab
-	]);
+	}, [isAuthenticated, customer?.id_pelanggan]);
 	(0, import_react.useEffect)(() => {
 		const handleNotifUpdate = () => {
 			refreshUnreadStatus();

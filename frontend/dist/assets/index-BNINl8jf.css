@@ -759,10 +759,6 @@
     bottom: calc(var(--spacing) * 6);
   }
 
-  .bottom-16 {
-    bottom: calc(var(--spacing) * 16);
-  }
-
   .bottom-\[calc\(4\.5rem\+env\(safe-area-inset-bottom\,0px\)\)\] {
     bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
   }
@@ -1533,10 +1529,6 @@
 
   .max-w-\[280px\] {
     max-width: 280px;
-  }
-
-  .max-w-\[300px\] {
-    max-width: 300px;
   }
 
   .max-w-\[360px\] {

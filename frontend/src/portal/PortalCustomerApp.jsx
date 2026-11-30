@@ -400,7 +400,7 @@ export function PortalCustomerApp() {
     if (isAuthenticated && customer?.id_pelanggan) {
       refreshUnreadStatus();
     }
-  }, [isAuthenticated, customer?.id_pelanggan, activeTab]);
+  }, [isAuthenticated, customer?.id_pelanggan]);
 
   // Listener sinkronisasi perubahan status notifikasi (read / delete)
   useEffect(() => {

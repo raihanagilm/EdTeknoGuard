@@ -1,12 +1,15 @@
 # PROGRESS.md — Status Pelacakan Sesi & Keberlanjutan Sistem
 
 ## Current State
-- Last commit: b4307e9
-- Test status: passing (Vite production build `index-BVJR40F7.js` built in 1.56s, `oxlint` 0 warnings/errors pada `PortalToastNotification.jsx`, 20 pytest passed)
-- Active module: Penyeragaman Posisi Toast Portal MyTekno (`PortalToastNotification.jsx`)
+- Last commit: bc54d13
+- Test status: passing (Vite production build `index-BQAFADjA.js` built in 969ms, `oxlint` 0 errors pada `PortalTicketsTab.jsx` & `PortalCustomerApp.jsx`, 20 pytest passed)
+- Active module: Optimasi Perpindahan Tab Bayar & Kendala MyTekno (SWR Cache + Hapus Trigger `activeTab`)
 - Baseline: Green
 
 ## In Progress
+- Selesai & Terverifikasi (PASS) — Optimasi Perpindahan Tab Bayar & Kendala MyTekno:
+  - Menghapus `activeTab` dari *dependency* `useEffect` `refreshUnreadStatus` di [PortalCustomerApp.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/PortalCustomerApp.jsx) agar perpindahan tab tidak memicu request ganda ke `/portal/api/kendala` dan `/portal/api/pembayaran/riwayat`.
+  - Menambahkan cache SWR per `id_pelanggan` di [PortalTicketsTab.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/tickets/PortalTicketsTab.jsx) untuk pemuatan instan saat berpindah ke tab **Kendala** sambil menyegarkan daftar tiket di latar belakang.
 - Selesai & Terverifikasi (PASS) — Penyeragaman Posisi `PortalToastNotification` MyTekno:
   - Merender [PortalToastNotification.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/common/PortalToastNotification.jsx) melalui `createPortal(..., document.body)` dengan `position: fixed` tepat di atas menu bawah (`bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))]` pada mobile dan `sm:bottom-[calc(4.5rem+4dvh)]` pada desktop) agar posisinya 100% seragam di seluruh tab (`Profil`, `Kendala`, `WiFi`).
 - Selesai & Terverifikasi (PASS) — Optimasi Pemuatan Beranda MyTekno & Layar Offline Android:

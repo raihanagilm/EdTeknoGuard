@@ -19,9 +19,13 @@ import { PortalHeader } from '../layout/PortalHeader';
 import { PortalToastNotification } from '../common/PortalToastNotification';
 import { PortalPagination } from '../common/PortalPagination';
 
+let _cachedTicketsState = { idPelanggan: null, tickets: null };
+
 export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications , hasUnreadNotifications}) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const activeCustomerId = customer?.id_pelanggan || null;
+  const hasCached = Boolean(activeCustomerId && _cachedTicketsState.idPelanggan === activeCustomerId && Array.isArray(_cachedTicketsState.tickets));
+  const [tickets, setTickets] = useState(() => (hasCached ? _cachedTicketsState.tickets : []));
+  const [loading, setLoading] = useState(() => !hasCached);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
@@ -40,12 +44,15 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
     setToast({ show: true, message: msg, type, title });
   };
 
-  const fetchTickets = async () => {
-    setLoading(true);
+  const fetchTickets = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await PortalKendalaService.list();
       if (res.ok && res.data?.tickets) {
         setTickets(res.data.tickets);
+        if (activeCustomerId) {
+          _cachedTicketsState = { idPelanggan: activeCustomerId, tickets: res.data.tickets };
+        }
       }
     } catch (e) {
       console.error(e);
@@ -55,8 +62,8 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
   };
 
   useEffect(() => {
-    fetchTickets();
-  }, []);
+    fetchTickets(hasCached);
+  }, [activeCustomerId]);
 
   useEffect(() => {
     if (!ticketToDelete && !showCreateModal) return;
@@ -89,7 +96,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
         showToast('Keluhan Anda berhasil dikirim ke teknisi piket NOC!', 'success', 'Tiket Terkirim');
         setDeskripsi('');
         setShowCreateModal(false);
-        fetchTickets();
+        fetchTickets(true);
       } else {
         showToast(res.data?.message || 'Gagal mengirim tiket keluhan.', 'error');
       }
@@ -107,7 +114,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
       if (res.ok && res.data?.ok) {
         showToast(res.data.message || 'Tiket keluhan berhasil dihapus.', 'info', 'Tiket Dihapus');
         setTicketToDelete(null);
-        fetchTickets();
+        fetchTickets(true);
       } else {
         showToast(res.data?.message || 'Gagal menghapus tiket keluhan.', 'error');
       }
