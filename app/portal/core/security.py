@@ -107,9 +107,8 @@ def check_is_home_wifi(request: Request, pelanggan) -> bool:
     """
     Validasi ketat apakah perangkat klien saat ini benar-benar terhubung ke WiFi modem pelanggan:
     1. Kecocokan IP WAN/Router persis (client_ip == ip_target) dari IP terverifikasi.
-    2. Pengecekan jaringan ISP Tekno Indo Jaya (Klien Web Browser melalui CGNAT / IP Publik ISP).
-    3. Pengecekan perangkat lokal (Localhost / Development) mencocokkan SSID atau ARP MAC.
-    4. Klien dari luar jangkauan / subnet lain / header palsu -> False (Ditolak).
+    2. Pengecekan perangkat lokal (Localhost / Development) mencocokkan SSID atau ARP MAC.
+    3. Klien dari luar jangkauan / subnet lain / CGNAT bersama / header palsu -> False (Ditolak).
     """
     if not pelanggan:
         return False
@@ -125,18 +124,7 @@ def check_is_home_wifi(request: Request, pelanggan) -> bool:
     if ip_target and client_ip and client_ip == ip_target:
         return True
 
-    # 2. Pengecekan jaringan ISP Tekno Indo Jaya (Klien Web Browser melalui CGNAT / IP Publik ISP)
-    if client_ip:
-        try:
-            c_addr = ipaddress.ip_address(client_ip)
-            if any(c_addr in net for net in TEKNO_ISP_PUBLIC_SUBNETS):
-                st_lease = getattr(pelanggan, "status_lease", None)
-                if st_lease != "waiting":
-                    return True
-        except Exception:
-            pass
-
-    # 4. Pengecekan perangkat lokal (Localhost / Development)
+    # 2. Pengecekan perangkat lokal (Localhost / Development)
     if client_ip in ["127.0.0.1", "::1", "localhost"]:
         import subprocess, re
         
