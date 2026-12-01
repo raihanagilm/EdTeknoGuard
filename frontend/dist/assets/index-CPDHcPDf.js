@@ -45832,10 +45832,31 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 		setCheckingWifi(true);
 		try {
 			let isConnected = false;
-			const res = await fetch("/portal/api/wifi", { credentials: "include" });
-			if (res.ok) {
-				const json = await res.json();
+			const res = await PortalWifiService.getWifi();
+			if (res.ok && res.data) {
+				const json = res.data;
 				if (json.ok && json.is_connected_to_home_wifi !== void 0) isConnected = json.is_connected_to_home_wifi === true;
+				if (typeof window !== "undefined" && window.AndroidBridge?.getConnectedSsid) try {
+					const normalizeSsid = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+					const androidSsid = normalizeSsid(window.AndroidBridge.getConnectedSsid());
+					const targetSsid = normalizeSsid(json.nama_wifi || customer?.nama_wifi);
+					isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
+				} catch {
+					isConnected = false;
+				}
+				else if (!isConnected && json.ip_router) try {
+					const controller = new AbortController();
+					const timer = setTimeout(() => controller.abort(), 1500);
+					await fetch(`http://${json.ip_router}/`, {
+						mode: "no-cors",
+						cache: "no-store",
+						signal: controller.signal
+					});
+					clearTimeout(timer);
+					isConnected = true;
+				} catch {
+					isConnected = false;
+				}
 			}
 			setLocalWifiConnected(isConnected);
 			if (onProbeSignal) await onProbeSignal();
@@ -47413,15 +47434,15 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 			const res = await PortalWifiService.getWifi();
 			if (res.ok && res.data) {
 				let isConnected = Boolean(res.data.is_connected_to_home_wifi);
-				if (!isConnected && typeof window !== "undefined" && window.AndroidBridge) try {
-					if (window.AndroidBridge.getConnectedSsid) {
-						const androidSsid = String(window.AndroidBridge.getConnectedSsid() || "").trim().toLowerCase();
-						const targetSsid = String(res.data.nama_wifi || "").trim().toLowerCase();
-						if (androidSsid && targetSsid && androidSsid === targetSsid) isConnected = true;
-					}
-					if (!isConnected && res.data.ip_router && window.AndroidBridge.canReachGateway) isConnected = Boolean(window.AndroidBridge.canReachGateway(res.data.ip_router));
-				} catch {}
-				if (!isConnected && res.data.ip_router) isConnected = await probeLocalGateway(res.data.ip_router);
+				if (typeof window !== "undefined" && window.AndroidBridge?.getConnectedSsid) try {
+					const normalizeSsid = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+					const androidSsid = normalizeSsid(window.AndroidBridge.getConnectedSsid());
+					const targetSsid = normalizeSsid(res.data.nama_wifi);
+					isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
+				} catch {
+					isConnected = false;
+				}
+				else if (!isConnected && res.data.ip_router) isConnected = await probeLocalGateway(res.data.ip_router);
 				setCurrentWifi({
 					...res.data,
 					is_connected_to_home_wifi: isConnected
@@ -47555,7 +47576,7 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "text-slate-500 font-medium",
 											children: "Kata Sandi Sekarang"
-										}), fetchingWifi && !currentWifi.nama_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-24 h-4 bg-slate-200 rounded animate-pulse" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										}), fetchingWifi && !currentWifi.password_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-24 h-4 bg-slate-200 rounded animate-pulse" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "flex items-center gap-2",
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
