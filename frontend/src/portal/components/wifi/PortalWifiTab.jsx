@@ -130,13 +130,18 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
       if (res.ok && res.data) {
         let isConnected = Boolean(res.data.is_connected_to_home_wifi);
 
-        // Opsi A: Verifikasi SSID langsung dari AndroidBridge (jika dibuka di Aplikasi Android)
-        if (!isConnected && typeof window !== 'undefined' && window.AndroidBridge?.getConnectedSsid) {
+        // Opsi A: Verifikasi langsung dari AndroidBridge (jika dibuka di Aplikasi Android)
+        if (!isConnected && typeof window !== 'undefined' && window.AndroidBridge) {
           try {
-            const androidSsid = String(window.AndroidBridge.getConnectedSsid() || '').trim().toLowerCase();
-            const targetSsid = String(res.data.nama_wifi || '').trim().toLowerCase();
-            if (androidSsid && targetSsid && androidSsid === targetSsid) {
-              isConnected = true;
+            if (window.AndroidBridge.getConnectedSsid) {
+              const androidSsid = String(window.AndroidBridge.getConnectedSsid() || '').trim().toLowerCase();
+              const targetSsid = String(res.data.nama_wifi || '').trim().toLowerCase();
+              if (androidSsid && targetSsid && androidSsid === targetSsid) {
+                isConnected = true;
+              }
+            }
+            if (!isConnected && res.data.ip_router && window.AndroidBridge.canReachGateway) {
+              isConnected = Boolean(window.AndroidBridge.canReachGateway(res.data.ip_router));
             }
           } catch {
             // abaikan jika bridge tidak tersedia
