@@ -40608,9 +40608,8 @@ function UsersView() {
 									autoComplete: "username",
 									value: formUsername,
 									onChange: (e) => setFormUsername(e.target.value),
-									disabled: modalMode === "edit",
 									placeholder: "Contoh: teknisi_lapangan...",
-									className: "w-full px-3 py-2 rounded-xl border border-sky-200 text-xs font-bold focus:border-cyan-500 focus:outline-none disabled:bg-slate-100"
+									className: "w-full px-3 py-2 rounded-xl border border-sky-200 text-xs font-bold focus:border-cyan-500 focus:outline-none"
 								})] }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 									className: "block text-[10px] font-bold uppercase text-slate-500 mb-1",
