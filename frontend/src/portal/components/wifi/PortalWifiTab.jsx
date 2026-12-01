@@ -106,14 +106,51 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
     fetchConnectedDevices();
   };
 
+  const probeLocalGateway = async (ipRouter) => {
+    if (!ipRouter) return false;
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      await fetch(`http://${ipRouter}/`, {
+        mode: 'no-cors',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const fetchWifiDetails = async () => {
     setFetchingWifi(true);
     try {
       const res = await PortalWifiService.getWifi();
       if (res.ok && res.data) {
+        let isConnected = Boolean(res.data.is_connected_to_home_wifi);
+
+        // Opsi A: Verifikasi SSID langsung dari AndroidBridge (jika dibuka di Aplikasi Android)
+        if (!isConnected && typeof window !== 'undefined' && window.AndroidBridge?.getConnectedSsid) {
+          try {
+            const androidSsid = String(window.AndroidBridge.getConnectedSsid() || '').trim().toLowerCase();
+            const targetSsid = String(res.data.nama_wifi || '').trim().toLowerCase();
+            if (androidSsid && targetSsid && androidSsid === targetSsid) {
+              isConnected = true;
+            }
+          } catch {
+            // abaikan jika bridge tidak tersedia
+          }
+        }
+
+        // Opsi B: Local gateway probe ke ip_router (berfungsi jika tidak diblokir Mixed Content)
+        if (!isConnected && res.data.ip_router) {
+          isConnected = await probeLocalGateway(res.data.ip_router);
+        }
+
         setCurrentWifi({
           ...res.data,
-          is_connected_to_home_wifi: Boolean(res.data.is_connected_to_home_wifi)
+          is_connected_to_home_wifi: isConnected
         });
         setNamaWifi(res.data.nama_wifi || '');
       }
