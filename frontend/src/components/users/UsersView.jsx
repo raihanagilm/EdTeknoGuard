@@ -827,9 +827,8 @@ export function UsersView() {
                   autoComplete="username"
                   value={formUsername}
                   onChange={(e) => setFormUsername(e.target.value)}
-                  disabled={modalMode === 'edit'}
                   placeholder="Contoh: teknisi_lapangan..."
-                  className="w-full px-3 py-2 rounded-xl border border-sky-200 text-xs font-bold focus:border-cyan-500 focus:outline-none disabled:bg-slate-100"
+                  className="w-full px-3 py-2 rounded-xl border border-sky-200 text-xs font-bold focus:border-cyan-500 focus:outline-none"
                 />
               </div>
 
