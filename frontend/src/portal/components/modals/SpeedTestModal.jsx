@@ -13,6 +13,7 @@ import {
   ShieldCheck
 } from 'lucide-react';
 import { PortalActiveMascot } from '../common/PortalActiveMascot';
+import { PortalWifiService } from '../../services/portalApi';
 
 export function SpeedTestModal({
   isOpen,
@@ -404,9 +405,9 @@ export function SpeedTestModal({
     try {
       let isConnected = false;
       // 1. Panggil API wifi portal untuk deteksi status sambungan riil
-      const res = await fetch('/portal/api/wifi', { credentials: 'include' });
-      if (res.ok) {
-        const json = await res.json();
+      const res = await PortalWifiService.getWifi();
+      if (res.ok && res.data) {
+        const json = res.data;
         if (json.ok && json.is_connected_to_home_wifi !== undefined) {
           isConnected = json.is_connected_to_home_wifi === true;
         }
