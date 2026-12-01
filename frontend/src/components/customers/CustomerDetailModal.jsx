@@ -96,11 +96,37 @@ export function CustomerDetailModal({
     ? (showPortalPassword ? rawPortalPass : '••••••••')
     : (activeCust?.is_default_password === false ? 'Sandi Kustom (Disetel Pelanggan)' : '-')
 
-  const handleCopyText = (text, fieldName) => {
+  const handleCopyText = async (text, fieldName) => {
     if (!text) return
-    navigator.clipboard.writeText(text)
-    setCopiedField(fieldName)
-    setTimeout(() => setCopiedField(null), 2000)
+    let copied = false
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text)
+        copied = true
+      } catch {
+        copied = false
+      }
+    }
+    if (!copied) {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.focus()
+      textarea.select()
+      try {
+        copied = document.execCommand('copy')
+      } catch {
+        copied = false
+      } finally {
+        document.body.removeChild(textarea)
+      }
+    }
+    if (copied) {
+      setCopiedField(fieldName)
+      setTimeout(() => setCopiedField(null), 2000)
+    }
   }
 
   const handleResetPasswordToWa = async () => {
