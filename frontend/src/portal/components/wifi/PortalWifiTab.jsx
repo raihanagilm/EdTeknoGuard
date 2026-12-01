@@ -131,26 +131,17 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
         let isConnected = Boolean(res.data.is_connected_to_home_wifi);
 
         // Opsi A: Verifikasi langsung dari AndroidBridge (jika dibuka di Aplikasi Android)
-        if (!isConnected && typeof window !== 'undefined' && window.AndroidBridge) {
+        if (typeof window !== 'undefined' && window.AndroidBridge?.getConnectedSsid) {
           try {
-            const androidSsid = window.AndroidBridge.getConnectedSsid
-              ? String(window.AndroidBridge.getConnectedSsid() || '').trim().toLowerCase()
-              : '';
+            const androidSsid = String(window.AndroidBridge.getConnectedSsid() || '').trim().toLowerCase();
             const targetSsid = String(res.data.nama_wifi || '').trim().toLowerCase();
-
-            if (androidSsid) {
-              // Jika SSID terbaca oleh Android, cocokkan persis (jangan fallback ke canReachGateway)
-              isConnected = Boolean(targetSsid && androidSsid === targetSsid);
-            } else if (res.data.ip_router && window.AndroidBridge.canReachGateway) {
-              isConnected = Boolean(window.AndroidBridge.canReachGateway(res.data.ip_router));
-            }
+            // Di Android, wajib cocokkan SSID persis (jangan fallback ke canReachGateway)
+            isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
           } catch {
-            // abaikan jika bridge tidak tersedia
+            isConnected = false;
           }
-        }
-
-        // Opsi B: Local gateway probe ke ip_router (berfungsi jika tidak diblokir Mixed Content)
-        if (!isConnected && res.data.ip_router) {
+        } else if (!isConnected && res.data.ip_router) {
+          // Opsi B: Local gateway probe hanya untuk browser non-Android
           isConnected = await probeLocalGateway(res.data.ip_router);
         }
 
