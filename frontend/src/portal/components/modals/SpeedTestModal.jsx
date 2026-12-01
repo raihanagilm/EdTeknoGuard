@@ -36,6 +36,7 @@ export function SpeedTestModal({
   const [progressPercent, setProgressPercent] = useState(0);
   const [errorMessage, setErrorMessage] = useState('');
   const [checkingWifi, setCheckingWifi] = useState(false);
+  const [needsLocationGps, setNeedsLocationGps] = useState(false);
   const [localWifiConnected, setLocalWifiConnected] = useState(customer?.is_connected_to_home_wifi === true);
   const isConnectedToHomeWifi = localWifiConnected || customer?.is_connected_to_home_wifi === true;
 
@@ -417,11 +418,14 @@ export function SpeedTestModal({
             const normalizeSsid = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
             const androidSsid = normalizeSsid(window.AndroidBridge.getConnectedSsid());
             const targetSsid = normalizeSsid(json.nama_wifi || customer?.nama_wifi);
+            setNeedsLocationGps(!androidSsid);
             isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
           } catch {
             isConnected = false;
+            setNeedsLocationGps(false);
           }
         } else if (!isConnected && json.ip_router) {
+          setNeedsLocationGps(false);
           // Opsi B: Local gateway probe hanya untuk browser non-Android
           try {
             const controller = new AbortController();
@@ -799,6 +803,11 @@ export function SpeedTestModal({
             <h4 className="text-sm font-black text-gray-900 mb-1.5 leading-snug">
               Anda Belum Tersambung ke Modem WiFi
             </h4>
+            {needsLocationGps && (
+              <p className="text-xs font-semibold text-amber-700 max-w-xs leading-relaxed mb-2">
+                Aktifkan Lokasi (GPS) di HP Anda agar aplikasi dapat membaca nama WiFi rumah.
+              </p>
+            )}
             <p className="text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal">
               Jalur 1: Sambungkan HP ke WiFi rumah untuk uji speed riil modem. Jalur 2: Jika internet/WiFi rumah sedang mati, laporkan kendala lewat data seluler.
             </p>

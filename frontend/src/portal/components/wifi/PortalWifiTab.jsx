@@ -39,6 +39,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
     ip_router: customer?.ip_router || ''
   });
   const [fetchingWifi, setFetchingWifi] = useState(true);
+  const [needsLocationGps, setNeedsLocationGps] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -136,12 +137,15 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
             const normalizeSsid = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
             const androidSsid = normalizeSsid(window.AndroidBridge.getConnectedSsid());
             const targetSsid = normalizeSsid(res.data.nama_wifi);
+            setNeedsLocationGps(!androidSsid);
             // Di Android, wajib cocokkan SSID persis (jangan fallback ke canReachGateway)
             isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
           } catch {
             isConnected = false;
+            setNeedsLocationGps(false);
           }
         } else if (!isConnected && res.data.ip_router) {
+          setNeedsLocationGps(false);
           // Opsi B: Local gateway probe hanya untuk browser non-Android
           isConnected = await probeLocalGateway(res.data.ip_router);
         }
@@ -330,10 +334,17 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                     Tersambung di WiFi Rumah
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600">
-                    <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-                    Tidak Tersambung
-                  </span>
+                  <div className="flex flex-col items-end gap-0.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600">
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                      Tidak Tersambung
+                    </span>
+                    {needsLocationGps && (
+                      <span className="text-[11px] text-slate-500 text-right">
+                        Aktifkan Lokasi (GPS) HP untuk verifikasi WiFi
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             </div>

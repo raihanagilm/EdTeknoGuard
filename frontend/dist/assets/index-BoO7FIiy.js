@@ -45564,6 +45564,7 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 	const [progressPercent, setProgressPercent] = (0, import_react.useState)(0);
 	const [errorMessage, setErrorMessage] = (0, import_react.useState)("");
 	const [checkingWifi, setCheckingWifi] = (0, import_react.useState)(false);
+	const [needsLocationGps, setNeedsLocationGps] = (0, import_react.useState)(false);
 	const [localWifiConnected, setLocalWifiConnected] = (0, import_react.useState)(customer?.is_connected_to_home_wifi === true);
 	const isConnectedToHomeWifi = localWifiConnected || customer?.is_connected_to_home_wifi === true;
 	(0, import_react.useEffect)(() => {
@@ -45840,22 +45841,27 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 					const normalizeSsid = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
 					const androidSsid = normalizeSsid(window.AndroidBridge.getConnectedSsid());
 					const targetSsid = normalizeSsid(json.nama_wifi || customer?.nama_wifi);
+					setNeedsLocationGps(!androidSsid);
 					isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
 				} catch {
 					isConnected = false;
+					setNeedsLocationGps(false);
 				}
-				else if (!isConnected && json.ip_router) try {
-					const controller = new AbortController();
-					const timer = setTimeout(() => controller.abort(), 1500);
-					await fetch(`http://${json.ip_router}/`, {
-						mode: "no-cors",
-						cache: "no-store",
-						signal: controller.signal
-					});
-					clearTimeout(timer);
-					isConnected = true;
-				} catch {
-					isConnected = false;
+				else if (!isConnected && json.ip_router) {
+					setNeedsLocationGps(false);
+					try {
+						const controller = new AbortController();
+						const timer = setTimeout(() => controller.abort(), 1500);
+						await fetch(`http://${json.ip_router}/`, {
+							mode: "no-cors",
+							cache: "no-store",
+							signal: controller.signal
+						});
+						clearTimeout(timer);
+						isConnected = true;
+					} catch {
+						isConnected = false;
+					}
 				}
 			}
 			setLocalWifiConnected(isConnected);
@@ -46175,6 +46181,10 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
 							className: "text-sm font-black text-gray-900 mb-1.5 leading-snug",
 							children: "Anda Belum Tersambung ke Modem WiFi"
+						}),
+						needsLocationGps && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs font-semibold text-amber-700 max-w-xs leading-relaxed mb-2",
+							children: "Aktifkan Lokasi (GPS) di HP Anda agar aplikasi dapat membaca nama WiFi rumah."
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal",
@@ -47347,6 +47357,7 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 		ip_router: customer?.ip_router || ""
 	});
 	const [fetchingWifi, setFetchingWifi] = (0, import_react.useState)(true);
+	const [needsLocationGps, setNeedsLocationGps] = (0, import_react.useState)(false);
 	const [showCurrentPassword, setShowCurrentPassword] = (0, import_react.useState)(false);
 	const [copied, setCopied] = (0, import_react.useState)(false);
 	const [namaWifi, setNamaWifi] = (0, import_react.useState)("");
@@ -47438,11 +47449,16 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 					const normalizeSsid = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
 					const androidSsid = normalizeSsid(window.AndroidBridge.getConnectedSsid());
 					const targetSsid = normalizeSsid(res.data.nama_wifi);
+					setNeedsLocationGps(!androidSsid);
 					isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
 				} catch {
 					isConnected = false;
+					setNeedsLocationGps(false);
 				}
-				else if (!isConnected && res.data.ip_router) isConnected = await probeLocalGateway(res.data.ip_router);
+				else if (!isConnected && res.data.ip_router) {
+					setNeedsLocationGps(false);
+					isConnected = await probeLocalGateway(res.data.ip_router);
+				}
 				setCurrentWifi({
 					...res.data,
 					is_connected_to_home_wifi: isConnected
@@ -47612,9 +47628,15 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 										}) : currentWifi.is_connected_to_home_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 											className: "inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5 text-emerald-600" }), "Tersambung di WiFi Rumah"]
-										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "inline-flex items-center gap-1.5 text-xs font-bold text-rose-600",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-rose-600" }), "Tidak Tersambung"]
+										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-col items-end gap-0.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "inline-flex items-center gap-1.5 text-xs font-bold text-rose-600",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-rose-600" }), "Tidak Tersambung"]
+											}), needsLocationGps && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[11px] text-slate-500 text-right",
+												children: "Aktifkan Lokasi (GPS) HP untuk verifikasi WiFi"
+											})]
 										})]
 									})
 								]
