@@ -295,7 +295,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
               {/* Kata Sandi WiFi Sekarang */}
               <div className="flex items-center justify-between py-2.5">
                 <span className="text-slate-500 font-medium">Kata Sandi Sekarang</span>
-                {fetchingWifi && !currentWifi.nama_wifi ? (
+                {fetchingWifi && !currentWifi.password_wifi ? (
                   <div className="w-24 h-4 bg-slate-200 rounded animate-pulse" />
                 ) : (
                   <div className="flex items-center gap-2">
