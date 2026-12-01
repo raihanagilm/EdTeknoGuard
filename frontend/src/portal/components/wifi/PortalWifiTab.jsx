@@ -133,14 +133,15 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
         // Opsi A: Verifikasi langsung dari AndroidBridge (jika dibuka di Aplikasi Android)
         if (!isConnected && typeof window !== 'undefined' && window.AndroidBridge) {
           try {
-            if (window.AndroidBridge.getConnectedSsid) {
-              const androidSsid = String(window.AndroidBridge.getConnectedSsid() || '').trim().toLowerCase();
-              const targetSsid = String(res.data.nama_wifi || '').trim().toLowerCase();
-              if (androidSsid && targetSsid && androidSsid === targetSsid) {
-                isConnected = true;
-              }
-            }
-            if (!isConnected && res.data.ip_router && window.AndroidBridge.canReachGateway) {
+            const androidSsid = window.AndroidBridge.getConnectedSsid
+              ? String(window.AndroidBridge.getConnectedSsid() || '').trim().toLowerCase()
+              : '';
+            const targetSsid = String(res.data.nama_wifi || '').trim().toLowerCase();
+
+            if (androidSsid) {
+              // Jika SSID terbaca oleh Android, cocokkan persis (jangan fallback ke canReachGateway)
+              isConnected = Boolean(targetSsid && androidSsid === targetSsid);
+            } else if (res.data.ip_router && window.AndroidBridge.canReachGateway) {
               isConnected = Boolean(window.AndroidBridge.canReachGateway(res.data.ip_router));
             }
           } catch {
