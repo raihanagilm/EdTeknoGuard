@@ -33913,11 +33913,35 @@ function CustomerDetailModal({ customer, currentUser = { role: "super admin" }, 
 	const isDefaultPw = Boolean(activeCust?.is_default_password);
 	const hasKnownPassword = Boolean(rawPortalPass);
 	const portalPasswordDisplay = hasKnownPassword ? showPortalPassword ? rawPortalPass : "••••••••" : activeCust?.is_default_password === false ? "Sandi Kustom (Disetel Pelanggan)" : "-";
-	const handleCopyText = (text, fieldName) => {
+	const handleCopyText = async (text, fieldName) => {
 		if (!text) return;
-		navigator.clipboard.writeText(text);
-		setCopiedField(fieldName);
-		setTimeout(() => setCopiedField(null), 2e3);
+		let copied = false;
+		if (navigator.clipboard && window.isSecureContext) try {
+			await navigator.clipboard.writeText(text);
+			copied = true;
+		} catch {
+			copied = false;
+		}
+		if (!copied) {
+			const textarea = document.createElement("textarea");
+			textarea.value = text;
+			textarea.style.position = "fixed";
+			textarea.style.opacity = "0";
+			document.body.appendChild(textarea);
+			textarea.focus();
+			textarea.select();
+			try {
+				copied = document.execCommand("copy");
+			} catch {
+				copied = false;
+			} finally {
+				document.body.removeChild(textarea);
+			}
+		}
+		if (copied) {
+			setCopiedField(fieldName);
+			setTimeout(() => setCopiedField(null), 2e3);
+		}
 	};
 	const handleResetPasswordToWa = async () => {
 		if (!cId || resettingPassword) return;
@@ -47367,14 +47391,40 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 		setShowDevicesModal(true);
 		fetchConnectedDevices();
 	};
+	const probeLocalGateway = async (ipRouter) => {
+		if (!ipRouter) return false;
+		try {
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), 1500);
+			await fetch(`http://${ipRouter}/`, {
+				mode: "no-cors",
+				cache: "no-store",
+				signal: controller.signal
+			});
+			clearTimeout(timer);
+			return true;
+		} catch {
+			return false;
+		}
+	};
 	const fetchWifiDetails = async () => {
 		setFetchingWifi(true);
 		try {
 			const res = await PortalWifiService.getWifi();
 			if (res.ok && res.data) {
+				let isConnected = Boolean(res.data.is_connected_to_home_wifi);
+				if (!isConnected && typeof window !== "undefined" && window.AndroidBridge) try {
+					if (window.AndroidBridge.getConnectedSsid) {
+						const androidSsid = String(window.AndroidBridge.getConnectedSsid() || "").trim().toLowerCase();
+						const targetSsid = String(res.data.nama_wifi || "").trim().toLowerCase();
+						if (androidSsid && targetSsid && androidSsid === targetSsid) isConnected = true;
+					}
+					if (!isConnected && res.data.ip_router && window.AndroidBridge.canReachGateway) isConnected = Boolean(window.AndroidBridge.canReachGateway(res.data.ip_router));
+				} catch {}
+				if (!isConnected && res.data.ip_router) isConnected = await probeLocalGateway(res.data.ip_router);
 				setCurrentWifi({
 					...res.data,
-					is_connected_to_home_wifi: Boolean(res.data.is_connected_to_home_wifi)
+					is_connected_to_home_wifi: isConnected
 				});
 				setNamaWifi(res.data.nama_wifi || "");
 			}
