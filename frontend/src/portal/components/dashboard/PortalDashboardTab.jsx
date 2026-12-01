@@ -20,6 +20,7 @@ import { ConnectedDevicesModal } from '../modals/ConnectedDevicesModal';
 import { SpeedTestModal } from '../modals/SpeedTestModal';
 import { Gauge, Play } from 'lucide-react';
 import { PortalDashboardService, PortalWifiService } from '../../services/portalApi';
+import { splitDataSizeFromGb } from '../../../utils/dataUnit';
 
 export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , hasUnreadNotifications}) {
   const signal = data?.signal || {
@@ -40,9 +41,8 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
     periode_bulan: '-'
   };
 
-  const kuotaTerpakai = kuotaData.kuota_terpakai_gb !== undefined && kuotaData.kuota_terpakai_gb !== null
-    ? Number(kuotaData.kuota_terpakai_gb).toFixed(1)
-    : '0.0';
+  const kuotaNum = Number(kuotaData.kuota_terpakai_gb || 0);
+  const kuotaDisplay = splitDataSizeFromGb(kuotaNum);
 
   // Nilai pembacaan metrik real-time
   const rxPowerValue = signal.rx_power !== undefined && signal.rx_power !== null
@@ -68,7 +68,6 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
 
 
   // Kuota bar: representasi pemakaian wajar bulan berjalan (misal skala proporsional dinamis hingga 100GB+)
-  const kuotaNum = parseFloat(kuotaTerpakai) || 0;
   const kuotaBarPercent = Math.min(100, Math.max(5, Math.round((kuotaNum / Math.max(50, Math.ceil(kuotaNum / 50) * 50)) * 100)));
 
   // Inisial Nama Pelanggan
@@ -174,52 +173,52 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
         dashboardData={data}
         customer={customer}
       >
-        {/* Konten Hero Kondisi Perangkat di Area Biru (Persis Sesuai Gambar Acuan) */}
-        <div className="flex items-center gap-4 pt-1">
-          {/* Maskot Kiri Besar & Gagah */}
-          <div className="shrink-0 relative w-28 h-24 sm:w-32 sm:h-28 flex items-center justify-center">
+        {/* Konten Hero Kondisi Perangkat di Area Biru */}
+        <div className="flex items-center gap-3 pt-1">
+          {/* Maskot Kiri Proporsional di Semua Ukuran HP */}
+          <div className="shrink-0 relative w-24 h-20 sm:w-28 sm:h-24 flex items-center justify-center">
             <div className="absolute inset-0 rounded-full bg-cyan-400/20 blur-xl pointer-events-none" />
             <div className="relative z-10 pointer-events-none select-none transition-transform hover:scale-105">
-              <PortalActiveMascot data={data} className="w-28 h-22 sm:w-32 sm:h-26 drop-shadow-lg" />
+              <PortalActiveMascot data={data} className="w-24 h-20 sm:w-28 sm:h-24 drop-shadow-lg" />
             </div>
           </div>
 
           {/* Judul + Subjudul + Tombol Uji Speed di Kanan */}
           <div className="flex-1 min-w-0">
-            <h2 className="text-lg font-extrabold text-white leading-tight tracking-tight">
+            <h2 className="text-base sm:text-lg font-extrabold text-white leading-tight tracking-tight truncate">
               Kondisi Perangkat
             </h2>
-            <p className="text-xs text-blue-100/90 mt-0.5 leading-snug">
+            <p className="text-[11px] sm:text-xs text-blue-100/90 mt-0.5 leading-snug">
               Status fisik &amp; performa modem
             </p>
 
             {/* Baris Display Hasil Speed Test + Tombol Uji Speed Bersanding */}
-            <div className="mt-2.5 flex items-center gap-3">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
               {/* Display Hasil Speed Test */}
-              <div className="flex flex-col">
+              <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1 text-[9px] font-bold text-cyan-200 uppercase tracking-tight">
                   <Gauge className="w-3 h-3 text-cyan-300 shrink-0" />
                   <span>Speed Test</span>
                 </div>
                 {lastSpeedTestData && lastSpeedTestData.download !== null ? (
-                  <div className="text-xs font-bold font-mono text-white leading-none mt-0.5">
+                  <div className="text-xs font-bold font-mono text-white leading-none mt-0.5 whitespace-nowrap">
                     ↓{Number(lastSpeedTestData.download).toFixed(1)}{' '}
                     <span className="text-[10px] text-cyan-200">
                       ↑{Number(lastSpeedTestData.upload).toFixed(1)}
                     </span>
                   </div>
                 ) : (
-                  <div className="text-xs font-bold font-mono text-white leading-none mt-0.5">
+                  <div className="text-xs font-bold font-mono text-white leading-none mt-0.5 whitespace-nowrap">
                     - <span className="text-[10px] text-blue-200 font-normal">Mbps</span>
                   </div>
                 )}
               </div>
 
-              {/* Tombol Uji Speed Pill Sesuai Gambar */}
+              {/* Tombol Uji Speed */}
               <button
                 type="button"
                 onClick={handleOpenSpeedTestModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-600 active:scale-98 text-white font-semibold text-xs shadow-xs transition-all cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-600 active:scale-98 text-white font-semibold text-xs shadow-xs transition-all cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Gauge className="w-3.5 h-3.5 stroke-[2.2]" />
                 <span>Uji Speed</span>
@@ -294,16 +293,16 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
               <button
                 type="button"
                 onClick={openDevicesModal}
-                className="flex items-center gap-3 p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left"
+                className="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left min-w-0"
               >
-                <div className="w-11 h-11 rounded-[16px] bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0">
-                  <Smartphone className="w-5 h-5 stroke-[2]" />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0">
+                  <Smartphone className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2]" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight">
+                  <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight truncate">
                     Perangkat
                   </div>
-                  <div className="text-[10px] text-slate-500 font-medium mt-0.5">
+                  <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
                     Cek Terhubung
                   </div>
                 </div>
@@ -313,16 +312,16 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
               <button
                 type="button"
                 onClick={() => onNavigate('wifi')}
-                className="flex items-center gap-3 p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left"
+                className="flex items-center gap-2.5 p-2.5 sm:p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left min-w-0"
               >
-                <div className="w-11 h-11 rounded-[16px] bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0">
-                  <Wifi className="w-5 h-5 stroke-[2]" />
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0">
+                  <Wifi className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2]" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight">
+                  <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight truncate">
                     Kelola WiFi
                   </div>
-                  <div className="text-[10px] text-slate-500 font-medium mt-0.5">
+                  <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
                     Nama &amp; Sandi
                   </div>
                 </div>
@@ -330,17 +329,17 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
             </div>
           </section>
 
-          {/* ═══ SECTION: BENTO GRID 2-KOLOM ASIMETRIS (KUOTA 5-KOLOM & TAGIHAN 7-KOLOM) ═══ */}
-          <div className="grid grid-cols-12 gap-3 w-full">
-            {/* KARTU KIRI: Pemakaian Kuota (Lebar 5 Kolom / ~42%) */}
-            <div className="col-span-5 bg-white rounded-2xl p-3.5 border border-slate-200/70 flex flex-col justify-between shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)]">
-              <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+          {/* ═══ SECTION: BENTO GRID 2-KOLOM SEIMBANG (KUOTA & TAGIHAN ANTI-OVERFLOW) ═══ */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 w-full">
+            {/* KARTU KIRI: Pemakaian Kuota */}
+            <div className="min-w-0 bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/70 flex flex-col justify-between overflow-hidden shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)]">
+              <h3 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
                 Pemakaian Kuota
               </h3>
 
               {/* Indikator Lingkaran Progress & Angka Kuota */}
-              <div className="flex items-center gap-2.5 my-2.5">
-                <div className="relative w-12 h-12 flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-2 my-2.5 min-w-0">
+                <div className="relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
                   <svg className="w-full h-full -rotate-90" viewBox="0 0 56 56">
                     {/* Lingkaran Track */}
                     <circle
@@ -366,7 +365,7 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
                   </svg>
                   {/* Ikon Gelombang di Tengah */}
                   <svg
-                    className="absolute w-5 h-5 text-blue-600"
+                    className="absolute w-4 h-4 sm:w-5 sm:h-5 text-blue-600"
                     viewBox="0 0 24 24"
                     fill="none"
                   >
@@ -380,12 +379,12 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
                   </svg>
                 </div>
 
-                <div className="min-w-0">
-                  <div className="font-mono text-xl font-bold text-slate-900 leading-none">
-                    {kuotaTerpakai}
+                <div className="min-w-0 flex-1">
+                  <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 leading-none tabular-nums truncate">
+                    {kuotaDisplay.value}
                   </div>
-                  <div className="text-[11px] font-medium text-slate-500 leading-tight mt-1">
-                    GB Terpakai
+                  <div className="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight mt-1 truncate">
+                    {kuotaDisplay.unit} Terpakai
                   </div>
                 </div>
               </div>
@@ -394,40 +393,40 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
               <button
                 type="button"
                 onClick={() => onNavigate('kuota')}
-                className="w-full inline-flex items-center justify-between text-xs font-semibold text-blue-600 hover:text-blue-700 active:scale-98 transition pt-2 border-t border-slate-100 cursor-pointer text-left"
+                className="w-full inline-flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-blue-600 hover:text-blue-700 active:scale-98 transition pt-2 border-t border-slate-100 cursor-pointer text-left"
               >
-                <span>Cek Detail Kuota</span>
+                <span className="truncate">Detail Kuota</span>
                 <ChevronRight className="w-3.5 h-3.5 stroke-[2.2] shrink-0" />
               </button>
             </div>
 
-            {/* KARTU KANAN: Tagihan Iuran Tema Biru dengan Lipatan Kertas (Lebar 7 Kolom / ~58%) */}
+            {/* KARTU KANAN: Tagihan Iuran Tema Biru dengan Lipatan Kertas */}
             <div
-              className="col-span-7 relative bg-blue-600 rounded-2xl p-3.5 flex flex-col justify-between overflow-hidden shadow-xs text-white"
+              className="min-w-0 relative bg-blue-600 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden shadow-xs text-white"
               style={{
-                clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)",
+                clipPath: "polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%)",
               }}
             >
               {/* Elemen Lipatan Kertas (Folded Flap) di Pojok Kanan Atas */}
               <div
-                className="absolute top-0 right-0 w-[24px] h-[24px] bg-blue-800 rounded-bl-lg pointer-events-none"
+                className="absolute top-0 right-0 w-[22px] h-[22px] bg-blue-800 rounded-bl-lg pointer-events-none"
                 style={{
                   clipPath: "polygon(0 0, 0 100%, 100% 100%)",
                 }}
               />
 
               {/* Info Tagihan */}
-              <div>
-                <h3 className="text-sm font-bold text-white tracking-tight">
+              <div className="min-w-0 pr-3">
+                <h3 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate">
                   Tagihan Iuran
                 </h3>
-                <p className="text-xs font-medium text-blue-100 mt-0.5">
+                <p className="text-[11px] sm:text-xs font-medium text-blue-100 mt-0.5 truncate">
                   {customer.status_pembayaran === 'BELUM_BAYAR' || customer.status_tagihan === 'MENUNGGAK'
                     ? 'Belum Dibayar'
                     : 'Sudah Lunas'}
                 </p>
 
-                <div className="font-mono text-xl font-bold text-white tracking-tight mt-2 mb-2">
+                <div className="font-mono text-base sm:text-xl font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate">
                   Rp {Number(customer.harga_paket || 150000).toLocaleString('id-ID')}
                 </div>
               </div>
@@ -436,7 +435,7 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
               <button
                 type="button"
                 onClick={() => onNavigate('pembayaran')}
-                className="w-full bg-white hover:bg-blue-50 active:scale-[0.99] transition-all text-blue-900 font-bold text-xs py-2 px-3 rounded-xl cursor-pointer text-center shadow-xs"
+                className="w-full bg-white hover:bg-blue-50 active:scale-[0.99] transition-all text-blue-900 font-bold text-[11px] sm:text-xs py-2 px-2.5 sm:px-3 rounded-xl cursor-pointer text-center shadow-xs whitespace-nowrap"
               >
                 Detail Tagihan
               </button>

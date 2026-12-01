@@ -476,18 +476,18 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
               <button
                 type="button"
                 onClick={() => setIsPasswordExpanded(!isPasswordExpanded)}
-                className="w-full p-4 flex items-center justify-between text-left hover:bg-gray-50/70 transition cursor-pointer"
+                className="w-full p-3.5 flex items-center justify-between text-left hover:bg-slate-50/70 transition cursor-pointer"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                     <Lock className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="portal-body-bold text-gray-900">Ganti Kata Sandi Akun</div>
-                    <div className="portal-caption text-gray-500 font-medium">Amankan akses masuk portal mandiri</div>
+                    <div className="text-xs font-bold text-slate-900">Ganti Kata Sandi Akun</div>
+                    <div className="text-[11px] text-slate-500 font-medium">Amankan akses masuk portal mandiri</div>
                   </div>
                 </div>
-                <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 shrink-0 ${isPasswordExpanded ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${isPasswordExpanded ? 'rotate-180' : ''}`} />
               </button>
 
               {isPasswordExpanded && (
@@ -502,7 +502,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                           value={passwordBaru}
                           onChange={(e) => setPasswordBaru(e.target.value)}
                           placeholder="Minimal 6 karakter"
-                          className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[42px]"
+                          className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[44px]"
                         />
                         <button
                           type="button"
@@ -524,7 +524,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                           value={konfirmasiPassword}
                           onChange={(e) => setKonfirmasiPassword(e.target.value)}
                           placeholder="Ulangi kata sandi baru"
-                          className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[42px]"
+                          className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[44px]"
                         />
                         <button
                           type="button"
@@ -613,7 +613,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
             role="dialog"
             aria-modal="true"
             aria-labelledby="portal-profile-edit-title"
-            className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden animate-scaleUp"
+            className="w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-gray-100 animate-scaleUp"
           >
             <div className="p-4 pb-3 border-b border-gray-100 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -643,7 +643,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                   value={nama}
                   onChange={(e) => setNama(e.target.value)}
                   placeholder="Nama Lengkap..."
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:border-blue-600 min-h-[42px]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 focus:outline-none focus:border-blue-600 min-h-[44px]"
                 />
               </div>
 
@@ -658,7 +658,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                   value={noHp}
                   onChange={(e) => setNoHp(e.target.value)}
                   placeholder="Contoh: 08123456789"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[42px]"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[44px]"
                 />
               </div>
 
@@ -673,7 +673,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                   value={alamat}
                   onChange={(e) => setAlamat(e.target.value)}
                   placeholder="Alamat rumah tempat terpasang modem..."
-                  className="w-full px-3.5 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:border-blue-600"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 focus:outline-none focus:border-blue-600 min-h-[44px]"
                 ></textarea>
               </div>
 

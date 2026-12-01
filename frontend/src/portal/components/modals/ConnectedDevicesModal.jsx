@@ -159,20 +159,20 @@ export function ConnectedDevicesModal({
       >
         {/* Modal Header */}
         <div className="p-3.5 sm:p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/90 gap-2 shrink-0">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
               <Smartphone className="w-5 h-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-1.5">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <h3 id="connected-devices-modal-title" className="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
                   Perangkat Terhubung
                 </h3>
-                <span className="text-xs font-bold text-blue-600">
+                <span className="text-xs font-bold text-blue-600 shrink-0 whitespace-nowrap">
                   ({onlineDevices.length} aktif)
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight">
+              <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight truncate">
                 Daftar perangkat dalam 1 jaringan modem Anda
               </p>
             </div>
@@ -180,7 +180,7 @@ export function ConnectedDevicesModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center border border-slate-200 transition cursor-pointer"
+            className="w-8 h-8 rounded-lg bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center border border-slate-200 transition cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -476,7 +476,7 @@ export function ConnectedDevicesModal({
         {/* ═══ MODAL KONFIRMASI KUSTOM (PENGGANTI WINDOW.CONFIRM BROWSER) ═══ */}
         {confirmModal.isOpen && confirmModal.device && (
           <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150 p-5 text-left">
+            <div className="w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150 p-5 text-left">
               <div className="flex items-center gap-3 mb-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                   confirmModal.isBlocking ? 'bg-red-100 text-red-600' : 'bg-emerald-100 text-emerald-600'
@@ -487,17 +487,17 @@ export function ConnectedDevicesModal({
                     <Unlock className="w-5 h-5" />
                   )}
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <h4 className="text-sm font-black text-slate-900 leading-tight">
                     {confirmModal.isBlocking ? 'Blokir Akses Perangkat?' : 'Buka Blokir Perangkat?'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 font-medium">
+                  <p className="text-[11px] text-slate-500 font-medium truncate">
                     {getDeviceDisplayName(confirmModal.device)}
                   </p>
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 mb-4 text-xs text-slate-600 leading-relaxed">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 mb-4 text-xs text-slate-600 leading-relaxed break-words">
                 {confirmModal.isBlocking ? (
                   <>
                     Akses internet untuk perangkat <strong className="text-slate-800">{getDeviceDisplayName(confirmModal.device)}</strong> (<span className="font-mono text-[11px]">{confirmModal.device.mac_address}</span>) akan diputus secara langsung di modem.
@@ -509,30 +509,30 @@ export function ConnectedDevicesModal({
                 )}
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 gap-2 items-stretch">
                 <button
                   type="button"
                   onClick={() => setConfirmModal({ isOpen: false, device: null, isBlocking: true })}
-                  className="flex-1 py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition active:scale-95 cursor-pointer"
+                  className="py-2 px-3 min-h-[42px] rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition active:scale-95 cursor-pointer flex items-center justify-center whitespace-nowrap"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={handleExecuteToggleBlock}
-                  className={`flex-1 py-2 px-3 rounded-xl text-white text-xs font-bold shadow-md transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 ${
+                  className={`py-2 px-3 min-h-[42px] rounded-xl text-white text-xs font-bold shadow-md transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${
                     confirmModal.isBlocking ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'
                   }`}
                 >
                   {confirmModal.isBlocking ? (
                     <>
-                      <Ban className="w-3.5 h-3.5" />
+                      <Ban className="w-3.5 h-3.5 shrink-0" />
                       <span>Ya, Blokir</span>
                     </>
                   ) : (
                     <>
-                      <Unlock className="w-3.5 h-3.5" />
-                      <span>Ya, Buka Blokir</span>
+                      <Unlock className="w-3.5 h-3.5 shrink-0" />
+                      <span>Buka Blokir</span>
                     </>
                   )}
                 </button>

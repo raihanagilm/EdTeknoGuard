@@ -626,18 +626,18 @@ export function PortalNotificationsPage({
                 Pemberitahuan <strong className="text-gray-800 font-semibold">{notifToDelete.title}</strong> akan disembunyikan dari riwayat Anda.
               </p>
             </div>
-            <div className="flex gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2 items-stretch pt-1">
               <button
                 type="button"
                 onClick={() => setNotifToDelete(null)}
-                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer"
+                className="py-2.5 px-3 min-h-[42px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer flex items-center justify-center whitespace-nowrap"
               >
-                Tidak (Esc)
+                Tidak
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                className="py-2.5 px-3 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
               >
                 <span>Ya, Hapus</span>
               </button>
@@ -670,20 +670,20 @@ export function PortalNotificationsPage({
                 Seluruh pemberitahuan yang sudah dibaca akan dihapus dari daftar Anda.
               </p>
             </div>
-            <div className="flex gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2 items-stretch pt-1">
               <button
                 type="button"
                 onClick={() => setShowClearAllModal(false)}
-                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer"
+                className="py-2.5 px-3 min-h-[42px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer flex items-center justify-center whitespace-nowrap"
               >
-                Batal (Esc)
+                Batal
               </button>
               <button
                 type="button"
                 onClick={handleConfirmClearAll}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                className="py-2.5 px-3 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
               >
-                <span>Ya, Hapus Semua</span>
+                <span>Hapus Semua</span>
               </button>
             </div>
           </div>

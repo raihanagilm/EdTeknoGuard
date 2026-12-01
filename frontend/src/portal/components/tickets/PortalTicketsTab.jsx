@@ -260,11 +260,11 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
                 <div className="divide-y divide-slate-100">
                   {paginatedTickets.map((t) => (
                     <article key={t.id_tiket} className="p-3.5 hover:bg-slate-50/60 space-y-1.5 transition">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-mono font-bold text-slate-800">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono font-bold text-slate-800 min-w-0 truncate">
                           {t.id_tiket}
                         </span>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 shrink-0">
                           <span
                             className={`inline-flex items-center gap-1 text-xs font-bold ${
                               t.status === 'SELESAI'
@@ -350,19 +350,19 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
                 Tiket <strong className="font-mono text-gray-800">{ticketToDelete.id_tiket}</strong> ({ticketToDelete.kategori}) akan dihapus secara permanen.
               </p>
             </div>
-            <div className="flex gap-2 pt-1">
+            <div className="grid grid-cols-2 gap-2 items-stretch pt-1">
               <button
                 type="button"
                 onClick={() => setTicketToDelete(null)}
-                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer"
+                className="py-2.5 px-3 min-h-[42px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer flex items-center justify-center whitespace-nowrap"
               >
-                Batal (Esc)
+                Batal
               </button>
               <button
                 type="button"
                 onClick={() => handleDeleteTicket(ticketToDelete.id_tiket)}
                 disabled={deletingId === ticketToDelete.id_tiket}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+                className="py-2.5 px-3 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
                 {deletingId === ticketToDelete.id_tiket ? <RefreshCw className="w-4 h-4 animate-spin" /> : <span>Ya, Hapus</span>}
               </button>
@@ -383,7 +383,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-ticket-title"
-            className="max-w-sm w-full bg-white rounded-2xl p-5 border border-gray-200 shadow-2xl space-y-4"
+            className="max-w-sm w-full max-h-[90dvh] overflow-y-auto bg-white rounded-2xl p-5 border border-gray-200 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-gray-100">
@@ -408,7 +408,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
                 <select
                   value={kategori}
                   onChange={(e) => setKategori(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition cursor-pointer"
+                  className="w-full px-3 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition cursor-pointer"
                 >
                   <option value="Koneksi Internet Lambat atau Terputus-putus">Koneksi Internet Lambat atau Terputus-putus</option>
                   <option value="Lampu Indikator Modem Berwarna Merah (LOS)">Lampu Indikator Modem Berwarna Merah (LOS)</option>
@@ -431,7 +431,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
                   value={deskripsi}
                   onChange={(e) => setDeskripsi(e.target.value)}
                   placeholder="Tuliskan keterangan tambahan jika ada (opsional)..."
-                  className="w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+                  className="w-full px-3 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition"
                 ></textarea>
               </div>
 

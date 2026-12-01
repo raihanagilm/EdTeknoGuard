@@ -653,31 +653,31 @@ export function SpeedTestModal({
         </div>
 
         {/* ═══ SUB-BAR: PING & JITTER ═══ */}
-        <div className="flex items-center justify-around py-2 px-3 text-xs border-b border-slate-100 bg-white shrink-0 font-mono">
-          <div className="flex items-center gap-1 text-slate-600">
-            <span>Ping:</span>
-            <span className="font-bold text-blue-700">
+        <div className="grid grid-cols-2 sm:flex sm:items-center sm:justify-around gap-x-3 gap-y-1.5 py-2 px-3 text-xs border-b border-slate-100 bg-white shrink-0 font-mono">
+          <div className="flex items-center gap-1 text-slate-600 min-w-0">
+            <span className="shrink-0">Ping:</span>
+            <span className="font-bold text-blue-700 truncate">
               {pingMs !== null ? `${pingMs} ms` : '-'}
             </span>
           </div>
-          <div className="w-px h-3 bg-slate-200" />
-          <div className="flex items-center gap-1 text-slate-600">
-            <span>Jitter:</span>
-            <span className="font-bold text-cyan-700">
+          <div className="hidden sm:block w-px h-3 bg-slate-200" />
+          <div className="flex items-center gap-1 text-slate-600 min-w-0 justify-end sm:justify-start">
+            <span className="shrink-0">Jitter:</span>
+            <span className="font-bold text-cyan-700 truncate">
               {jitterMs !== null ? `${jitterMs} ms` : '-'}
             </span>
           </div>
-          <div className="w-px h-3 bg-slate-200" />
-          <div className="flex items-center gap-1 text-slate-600">
-            <span>Paket:</span>
-            <span className="font-bold text-slate-800">
+          <div className="hidden sm:block w-px h-3 bg-slate-200" />
+          <div className="flex items-center gap-1 text-slate-600 min-w-0">
+            <span className="shrink-0">Paket:</span>
+            <span className="font-bold text-slate-800 truncate">
               {targetSpeed}M
             </span>
           </div>
-          <div className="w-px h-3 bg-slate-200" />
-          <div className="flex items-center gap-1 text-slate-600" title="IP Modem ONT Pelanggan">
-            <span>IP:</span>
-            <span className="font-bold text-blue-700">
+          <div className="hidden sm:block w-px h-3 bg-slate-200" />
+          <div className="flex items-center gap-1 text-slate-600 min-w-0 justify-end sm:justify-start" title="IP Modem ONT Pelanggan">
+            <span className="shrink-0">IP:</span>
+            <span className="font-bold text-blue-700 truncate">
               {customer?.ip_router || '10.x.x.x'}
             </span>
           </div>
@@ -790,6 +790,15 @@ export function SpeedTestModal({
         {/* ═══ OVERLAY MASKOT: JIKA TIDAK BERADA DALAM KONEKSI MODEM/ROUTER ═══ */}
         {!isConnectedToHomeWifi && (
           <div className="absolute inset-0 z-30 backdrop-blur-md bg-white/95 flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup"
+              title="Tutup"
+              className="absolute top-3.5 right-3.5 w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center transition active:scale-90 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
             <div className="w-28 h-24 mb-1 drop-shadow-md">
               <PortalActiveMascot
                 mascotKey="security"
@@ -811,34 +820,27 @@ export function SpeedTestModal({
             <p className="text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal">
               Jalur 1: Sambungkan HP ke WiFi rumah untuk uji speed riil modem. Jalur 2: Jika internet/WiFi rumah sedang mati, laporkan kendala lewat data seluler.
             </p>
-            <div className="flex flex-wrap items-center gap-2 w-full max-w-xs">
+            <div className={`grid ${onReportIssue ? 'grid-cols-2' : 'grid-cols-1'} gap-2 items-stretch w-full max-w-xs`}>
               <button
                 type="button"
                 onClick={handleRecheckConnection}
                 disabled={checkingWifi}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
                 style={{ background: '#2563eb' }}
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${checkingWifi ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${checkingWifi ? 'animate-spin' : ''}`} />
                 <span>Cek Ulang</span>
               </button>
               {onReportIssue && (
                 <button
                   type="button"
                   onClick={onReportIssue}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs transition active:scale-95 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs transition active:scale-95 cursor-pointer whitespace-nowrap"
                 >
-                  <AlertCircle className="w-3.5 h-3.5" />
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                   <span>Lapor Kendala</span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={onClose}
-                className="px-3 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs transition active:scale-95 cursor-pointer"
-              >
-                Tutup
-              </button>
             </div>
           </div>
         )}

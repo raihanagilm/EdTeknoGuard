@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   BarChart3,
   Infinity,
@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { PortalKuotaService } from '../../services/portalApi';
 import { PortalHeader } from '../layout/PortalHeader';
+import { formatDataSizeFromGb, splitDataSizeFromGb } from '../../../utils/dataUnit';
 
 export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , hasUnreadNotifications}) {
   const [kuotaData, setKuotaData] = useState(null);
@@ -43,12 +44,13 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
     }
   }, [dashboardData]);
 
-  // Total GB bulan ini
-  const totalGB = kuotaData?.kuota_terpakai_gb !== undefined && kuotaData?.kuota_terpakai_gb !== null
-    ? Number(kuotaData.kuota_terpakai_gb).toFixed(1)
+  // Total GB bulan ini (otomatis naik ke TB / PB jika >= 1.000 GB)
+  const kuotaNum = kuotaData?.kuota_terpakai_gb !== undefined && kuotaData?.kuota_terpakai_gb !== null
+    ? Number(kuotaData.kuota_terpakai_gb)
     : dashboardData?.kuota?.kuota_terpakai_gb !== undefined && dashboardData?.kuota?.kuota_terpakai_gb !== null
-    ? Number(dashboardData.kuota.kuota_terpakai_gb).toFixed(1)
-    : '0.0';
+    ? Number(dashboardData.kuota.kuota_terpakai_gb)
+    : 0;
+  const totalDisplay = splitDataSizeFromGb(kuotaNum);
 
   const rawPaketNama = kuotaData?.kecepatan_paket || dashboardData?.kuota?.kecepatan_paket || customer?.paket || '-';
   const cleanPaketLabel = (raw) => {
@@ -60,7 +62,6 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
   const paketNama = cleanPaketLabel(rawPaketNama);
 
   // Dynamic Kuota Bar (skala proporsional)
-  const kuotaNum = parseFloat(totalGB) || 0;
   const kuotaBarPercent = Math.min(100, Math.max(8, Math.round((kuotaNum / Math.max(50, Math.ceil(kuotaNum / 50) * 50)) * 100)));
 
   // 7 Hari histori dari backend (atau fallback dinamis 7 hari terakhir jika belum ada data)
@@ -84,7 +85,7 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
   // Normalisasi data 7 hari terakhir
   const history = rawHistory.slice(-7);
   const maxGB = Math.max(...history.map((h) => Number(h.pemakaian_gb || 0)), 1);
-  const total7Days = history.reduce((acc, curr) => acc + Number(curr.pemakaian_gb || 0), 0).toFixed(1);
+  const total7DaysGb = history.reduce((acc, curr) => acc + Number(curr.pemakaian_gb || 0), 0);
   // Inisial Nama Pelanggan (Contoh: "Aisyah / Tuti" -> "AT")
   const getInitials = (namaStr) => {
     if (!namaStr) return 'AT';
@@ -132,9 +133,9 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
             <div className="p-4 bg-white">
               <div className="flex items-baseline gap-1.5">
                 <span className="text-3xl sm:text-4xl font-bold tracking-tight font-mono text-slate-900">
-                  {totalGB}
+                  {totalDisplay.value}
                 </span>
-                <span className="text-sm font-semibold text-slate-500">GB Terpakai</span>
+                <span className="text-sm font-semibold text-slate-500">{totalDisplay.unit} Terpakai</span>
               </div>
               <div className="mt-3 h-2 rounded-full bg-slate-100 overflow-hidden">
                 <div
@@ -182,11 +183,12 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
                 const val = Number(item.pemakaian_gb || 0);
                 const heightPercent = maxGB > 0 ? Math.max(18, Math.round((val / maxGB) * 100)) : 50;
                 const dayLabel = (item.tanggal || '').split(' ')[0] || (idx + 1);
+                const valLabel = val >= 1000 ? `${(val / 1000).toFixed(1)}T` : Number(val.toFixed(1));
 
                 return (
-                  <div key={idx} className="flex-1 h-full flex flex-col items-center justify-end gap-1.5">
-                    <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 font-mono leading-none">
-                      {val}
+                  <div key={idx} className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1.5">
+                    <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 font-mono leading-none truncate max-w-full">
+                      {valLabel}
                     </span>
                     <div className="w-full flex-1 max-h-[86px] flex items-end justify-center">
                       <div
@@ -207,7 +209,7 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
 
             <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
               <span>Satuan: GB (Gigabyte)</span>
-              <span className="font-mono font-bold text-slate-900">Total 7 hari: {total7Days} GB</span>
+              <span className="font-mono font-bold text-slate-900">Total 7 hari: {formatDataSizeFromGb(total7DaysGb)}</span>
             </div>
           </section>
 
@@ -226,7 +228,7 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
                 <div key={idx} className="px-4 py-2.5 flex items-center justify-between hover:bg-slate-50/60 transition">
                   <span className="text-xs text-slate-600 font-medium">{item.tanggal}</span>
                   <span className="text-xs font-bold font-mono text-slate-900">
-                    {Number(item.pemakaian_gb || 0)} GB
+                    {formatDataSizeFromGb(item.pemakaian_gb)}
                   </span>
                 </div>
               ))}

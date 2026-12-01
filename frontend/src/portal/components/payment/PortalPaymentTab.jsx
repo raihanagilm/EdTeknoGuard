@@ -268,31 +268,31 @@ export function PortalPaymentTab({
 
                       {/* Rincian Tagihan Bersih Ber-divider Tanpa Box Bersarang */}
                       <div className="mt-3 divide-y divide-gray-100 text-xs">
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-gray-500 font-medium">Paket aktif</span>
-                          <span className="font-bold text-blue-700">{paketNama}</span>
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-gray-500 font-medium shrink-0">Paket aktif</span>
+                          <span className="font-bold text-blue-700 text-right">{paketNama}</span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-gray-500 font-medium">Jenis langganan</span>
-                          <span className={`font-bold ${billingModeLabel === '-' ? 'text-slate-400' : 'text-gray-900'}`}>
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-gray-500 font-medium shrink-0">Jenis langganan</span>
+                          <span className={`font-bold text-right ${billingModeLabel === '-' ? 'text-slate-400' : 'text-gray-900'}`}>
                             {billingModeLabel}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-gray-500 font-medium">Periode tagihan</span>
-                          <span className="font-bold text-gray-900">
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-gray-500 font-medium shrink-0">Periode tagihan</span>
+                          <span className="font-bold text-gray-900 text-right">
                             {periodeTeks(activeBill.billing_period) || activeBill.number || 'Bulan Berjalan'}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between py-2">
-                          <span className="text-gray-500 font-medium">Batas jatuh tempo</span>
+                        <div className="flex items-center justify-between gap-2 py-2">
+                          <span className="text-gray-500 font-medium shrink-0">Batas jatuh tempo</span>
                           {activeBill.overdue ? (
-                            <span className="font-bold text-amber-700 inline-flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5" />
+                            <span className="font-bold text-amber-700 inline-flex items-center justify-end gap-1 text-right">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                               <span>{tanggalTeks(activeBill.due_date)} (Terlambat)</span>
                             </span>
                           ) : (
-                            <span className="font-bold text-gray-900">{tanggalTeks(activeBill.due_date)}</span>
+                            <span className="font-bold text-gray-900 text-right">{tanggalTeks(activeBill.due_date)}</span>
                           )}
                         </div>
                       </div>
@@ -300,12 +300,12 @@ export function PortalPaymentTab({
                       {/* ═══ KANAL BANK VIRTUAL ACCOUNT vs INFO HUBUNGI ADMIN WA ═══ */}
                       {isVaAvailable && availableChannels.length > 0 ? (
                         <div className="mt-4 pt-3 border-t border-gray-100 space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <p className="text-xs font-black text-gray-900 uppercase tracking-wide flex items-center gap-1.5">
-                              <Landmark className="w-4 h-4 text-blue-600" />
-                              <span>Pilih Bank Pembayaran (Virtual Account)</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-xs font-black text-gray-900 uppercase tracking-wide flex items-center gap-1.5 min-w-0">
+                              <Landmark className="w-4 h-4 text-blue-600 shrink-0" />
+                              <span className="truncate">Pilih Bank Pembayaran (Virtual Account)</span>
                             </p>
-                            <span className="text-[10px] font-bold text-gray-500">
+                            <span className="text-[10px] font-bold text-gray-500 shrink-0 whitespace-nowrap">
                               {availableChannels.length} Bank
                             </span>
                           </div>

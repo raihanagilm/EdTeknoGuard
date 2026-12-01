@@ -6,6 +6,12 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
   const [activeTab, setActiveTab] = useState(initialTab);
 
   useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
+
+  useEffect(() => {
     if (!isOpen) return;
 
     const handleKeyDown = (e) => {
@@ -33,7 +39,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="portal-legal-modal-title"
-            className="w-full max-w-sm bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col relative select-none animate-in zoom-in-95 duration-150 max-h-[62vh] sm:max-h-[480px]"
+            className="w-full max-w-sm bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col relative select-none animate-in zoom-in-95 duration-150 max-h-[82dvh] sm:max-h-[540px]"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -56,11 +62,11 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
 
             {/* Segmented Tab Switcher (Editorial Neutral Minimalist) */}
             <div className="px-4 pt-2.5 pb-2 bg-slate-50/50 border-b border-slate-100 shrink-0">
-              <div className="grid grid-cols-2 p-0.5 bg-slate-200/60 rounded-lg text-xs">
+              <div className="grid grid-cols-2 items-stretch p-0.5 bg-slate-200/60 rounded-lg text-xs">
                 <button
                   type="button"
                   onClick={() => setActiveTab('privasi')}
-                  className={`py-1.5 px-3 rounded-md transition cursor-pointer text-xs font-medium text-center ${
+                  className={`py-1.5 px-2 rounded-md transition cursor-pointer text-[11px] sm:text-xs font-medium text-center whitespace-nowrap ${
                     activeTab === 'privasi'
                       ? 'bg-white text-slate-900 font-semibold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -71,7 +77,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                 <button
                   type="button"
                   onClick={() => setActiveTab('syarat')}
-                  className={`py-1.5 px-3 rounded-md transition cursor-pointer text-xs font-medium text-center ${
+                  className={`py-1.5 px-2 rounded-md transition cursor-pointer text-[11px] sm:text-xs font-medium text-center whitespace-nowrap ${
                     activeTab === 'syarat'
                       ? 'bg-white text-slate-900 font-semibold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -209,14 +215,14 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-4 py-3 border-t border-slate-100 bg-white flex items-center justify-between shrink-0 font-sans">
-              <span className="text-[11px] text-slate-400 font-normal">
+            <div className="px-4 py-3 border-t border-slate-100 bg-white flex items-center justify-between gap-2 shrink-0 font-sans">
+              <span className="text-[11px] text-slate-400 font-normal truncate">
                 Pembaruan: November 2026
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition active:scale-98 cursor-pointer min-h-[36px] flex items-center justify-center"
+                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition active:scale-98 cursor-pointer min-h-[36px] flex items-center justify-center shrink-0 whitespace-nowrap"
               >
                 Saya Mengerti
               </button>

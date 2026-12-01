@@ -278,31 +278,31 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
 
             <div className="divide-y divide-slate-100 text-xs">
               {/* Nama WiFi / SSID */}
-              <div className="flex items-center justify-between py-2.5">
-                <span className="text-slate-500 font-medium">Nama WiFi (SSID)</span>
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-slate-500 font-medium shrink-0">Nama WiFi (SSID)</span>
                 {fetchingWifi && !currentWifi.nama_wifi ? (
                   <div className="w-28 h-4 bg-slate-200 rounded animate-pulse" />
                 ) : (
-                  <span className="font-bold text-slate-900 font-mono text-sm">
+                  <span className="font-bold text-slate-900 font-mono text-xs sm:text-sm truncate text-right min-w-0">
                     {currentWifi.nama_wifi || '-'}
                   </span>
                 )}
               </div>
 
               {/* Kata Sandi WiFi Sekarang */}
-              <div className="flex items-center justify-between py-2.5">
-                <span className="text-slate-500 font-medium">Kata Sandi Sekarang</span>
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-slate-500 font-medium shrink-0">Kata Sandi Sekarang</span>
                 {fetchingWifi && !currentWifi.password_wifi ? (
                   <div className="w-24 h-4 bg-slate-200 rounded animate-pulse" />
                 ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono font-bold text-slate-900 text-sm">
+                  <div className="flex items-center gap-1.5 min-w-0 justify-end">
+                    <span className="font-mono font-bold text-slate-900 text-xs sm:text-sm truncate">
                       {showCurrentPassword ? currentWifi.password_wifi || '-' : '••••••••'}
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer shrink-0"
                       aria-label="Lihat kata sandi"
                     >
                       {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -310,7 +310,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                     <button
                       type="button"
                       onClick={handleCopyPassword}
-                      className="p-1 rounded-md text-blue-600 hover:text-blue-800 cursor-pointer"
+                      className="p-1 rounded-md text-blue-600 hover:text-blue-800 cursor-pointer shrink-0"
                       aria-label="Salin kata sandi"
                       title="Salin Kata Sandi"
                     >
@@ -321,23 +321,23 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
               </div>
 
               {/* Status Lokasi Sambungan (Dalam WiFi Rumah / Luar Jangkauan) */}
-              <div className="flex items-center justify-between py-2.5">
-                <span className="text-slate-500 font-medium">Status Sambungan:</span>
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-slate-500 font-medium shrink-0">Status Sambungan:</span>
                 {fetchingWifi && !currentWifi.client_ip ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400">
-                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-500" />
-                    Memeriksa sambungan...
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 text-right">
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-blue-500 shrink-0" />
+                    <span>Memeriksa sambungan...</span>
                   </span>
                 ) : currentWifi.is_connected_to_home_wifi ? (
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                    Tersambung di WiFi Rumah
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 text-right">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Tersambung di WiFi Rumah</span>
                   </span>
                 ) : (
-                  <div className="flex flex-col items-end gap-0.5">
+                  <div className="flex flex-col items-end gap-0.5 min-w-0">
                     <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600">
-                      <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-                      Tidak Tersambung
+                      <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                      <span>Tidak Tersambung</span>
                     </span>
                     {needsLocationGps && (
                       <span className="text-[11px] text-slate-500 text-right">
@@ -413,7 +413,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                 </div>
 
                 {/* Form Wrapper dengan Maskot Overlay Jika Belum Tersambung */}
-                <div className="relative">
+                <div className="relative min-h-[300px]">
                   <form onSubmit={handleChangeWifi} className="p-4 pt-2 space-y-3.5 text-xs font-semibold">
                     <div className="space-y-1.5">
                       <label className="text-gray-700 block">Nama WiFi (SSID) Baru</label>
@@ -426,7 +426,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                           value={namaWifi}
                           onChange={(e) => setNamaWifi(e.target.value)}
                           placeholder="Contoh: WiFi-Keluarga-Berkah"
-                          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                          className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                         />
                       </div>
                     </div>
@@ -444,7 +444,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                           value={passwordWifi}
                           onChange={(e) => setPasswordWifi(e.target.value)}
                           placeholder="Minimal 8 karakter kombinasi"
-                          className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                          className="w-full pl-9 pr-10 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                         />
                         <button
                           type="button"
@@ -470,7 +470,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                           value={konfirmasiPassword}
                           onChange={(e) => setKonfirmasiPassword(e.target.value)}
                           placeholder="Ketik ulang kata sandi baru"
-                          className="w-full pl-9 pr-10 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+                          className="w-full pl-9 pr-10 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                         />
                         <button
                           type="button"
@@ -486,7 +486,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                     <button
                       type="submit"
                       disabled={loading || !currentWifi.is_connected_to_home_wifi}
-                      className="w-full mt-2 py-3 px-4 rounded-xl text-white font-bold text-xs shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
+                      className="w-full mt-2 py-3 px-4 min-h-[44px] rounded-xl text-white font-bold text-xs shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none"
                       style={{ background: '#2563eb' }}
                     >
                       {loading ? (
@@ -502,14 +502,14 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
 
                   {/* ═══ OVERLAY MASKOT: JIKA BELUM TERSAMBUNG KE MODEM WIFI ═══ */}
                   {!currentWifi.is_connected_to_home_wifi && (
-                    <div className="absolute inset-0 z-20 backdrop-blur-md bg-white/90 flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300 rounded-b-2xl">
-                      <div className="w-28 h-24 mb-1 drop-shadow-md">
+                    <div className="absolute inset-0 z-20 backdrop-blur-md bg-white/95 flex flex-col items-center justify-center px-4 py-5 text-center animate-in fade-in duration-300 rounded-b-xl">
+                      <div className="w-24 h-20 sm:w-28 sm:h-24 mb-1 drop-shadow-md">
                         <PortalActiveMascot
                           mascotKey="security"
                           className="w-full h-full"
                         />
                       </div>
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-black uppercase tracking-wider mb-2">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-2">
                         <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                         <span>Proteksi Keamanan WiFi</span>
                       </div>
@@ -519,24 +519,24 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                       <p className="text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal">
                         Jalur 1: Sambungkan HP ke WiFi rumah ini lalu cek ulang sambungan. Jalur 2: Jika internet/modem rumah sedang mati, gunakan data seluler untuk melapor gangguan.
                       </p>
-                      <div className="flex flex-wrap items-center justify-center gap-2 w-full max-w-xs">
+                      <div className={`grid ${onNavigate ? 'grid-cols-2' : 'grid-cols-1'} gap-2 items-stretch w-full max-w-xs`}>
                         <button
                           type="button"
                           onClick={fetchWifiDetails}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer whitespace-nowrap"
                           style={{ background: '#2563eb' }}
                         >
-                          <RefreshCw className={`w-3.5 h-3.5 ${fetchingWifi ? 'animate-spin' : ''}`} />
+                          <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${fetchingWifi ? 'animate-spin' : ''}`} />
                           <span>Cek Ulang</span>
                         </button>
                         {onNavigate && (
                           <button
                             type="button"
                             onClick={() => onNavigate('kendala')}
-                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs active:scale-95 transition cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs active:scale-95 transition cursor-pointer whitespace-nowrap"
                           >
-                            <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
-                            <span>Lapor Gangguan</span>
+                            <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                            <span>Lapor Kendala</span>
                           </button>
                         )}
                       </div>

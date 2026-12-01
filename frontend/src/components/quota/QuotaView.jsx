@@ -24,6 +24,7 @@ import {
 } from '../common/CommonUI';
 import { DesktopTableSkeleton, MobileCardStackSkeleton } from '../common/DeviceAdaptiveSkeleton';
 import { ToastNotification } from '../common/ToastNotification';
+import { formatDataSizeFromGb, splitDataSizeFromGb } from '../../utils/dataUnit';
 
 export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
   const [quotaList, setQuotaList] = useState([]);
@@ -136,13 +137,13 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
           },
           {
             label: 'Total Trafik',
-            value: `${totalTraffic.toFixed(1)} GB`,
+            value: formatDataSizeFromGb(totalTraffic),
             colorScheme: 'emerald',
             subLabel: 'Bulan Berjalan'
           },
           {
             label: 'Rata-Rata',
-            value: `${avgTraffic.toFixed(1)} GB`,
+            value: formatDataSizeFromGb(avgTraffic),
             colorScheme: 'purple',
             subLabel: 'Per Pelanggan'
           }
@@ -400,9 +401,14 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
                     </div>
 
                     <div className="shrink-0 text-right">
-                      <span className="font-black text-xs sm:text-sm text-slate-900">
-                        {item.terpakai_gb != null ? item.terpakai_gb.toFixed(1) : '0.0'} <span className="text-[10px] text-slate-500 font-normal">GB</span>
-                      </span>
+                      {(() => {
+                        const usage = splitDataSizeFromGb(item.terpakai_gb);
+                        return (
+                          <span className="font-black text-xs sm:text-sm text-slate-900">
+                            {usage.value} <span className="text-[10px] text-slate-500 font-normal">{usage.unit}</span>
+                          </span>
+                        );
+                      })()}
                     </div>
                   </div>
 
@@ -535,9 +541,14 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 font-mono text-xs">{item.ip_ont || item.ip_router || '-'}</td>
                     <td className="py-2.5 px-3 text-center">
-                      <div className="font-black text-slate-900">
-                        {item.terpakai_gb != null ? item.terpakai_gb.toFixed(1) : '0.0'} <span className="text-xs text-slate-600 font-normal">GB</span>
-                      </div>
+                      {(() => {
+                        const usage = splitDataSizeFromGb(item.terpakai_gb);
+                        return (
+                          <div className="font-black text-slate-900">
+                            {usage.value} <span className="text-xs text-slate-600 font-normal">{usage.unit}</span>
+                          </div>
+                        );
+                      })()}
                       <div className="w-20 bg-slate-100 h-1.5 rounded-full mx-auto mt-1 overflow-hidden">
                         <div
                           className={`h-full rounded-full ${

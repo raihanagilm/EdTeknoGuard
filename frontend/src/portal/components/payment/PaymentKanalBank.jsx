@@ -76,7 +76,7 @@ export function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
               Nomor Virtual Account {kanal.bank}
             </span>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-base font-black text-gray-900 tracking-wider tabular-nums">
+              <span className="font-mono text-sm sm:text-base font-black text-gray-900 tracking-wider tabular-nums min-w-0 break-all">
                 {vaTampil(kanal.va_number)}
               </span>
               <button

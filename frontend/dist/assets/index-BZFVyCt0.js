@@ -37323,6 +37323,51 @@ function TicketsView({ activeOffice = "cabang", currentUser = { role: "super adm
 	});
 }
 //#endregion
+//#region src/utils/dataUnit.js
+/**
+* Helper konversi satuan data otomatis dari basis GB:
+* - < 1.000 GB        -> GB (Gigabyte), 1 desimal
+* - >= 1.000 GB       -> TB (Terabyte), 2 desimal (1 TB = 1.000 GB standar SI/ISP)
+* - >= 1.000.000 GB   -> PB (Petabyte), 2 desimal (1 PB = 1.000 TB)
+*/
+function splitDataSizeFromGb(gbValue) {
+	const num = Number(gbValue);
+	if (!Number.isFinite(num) || num <= 0) return {
+		value: "0.0",
+		unit: "GB",
+		fullUnit: "Gigabyte",
+		formatted: "0.0 GB"
+	};
+	if (num >= 1e6) {
+		const value = (num / 1e6).toFixed(2);
+		return {
+			value,
+			unit: "PB",
+			fullUnit: "Petabyte",
+			formatted: `${value} PB`
+		};
+	}
+	if (num >= 1e3) {
+		const value = (num / 1e3).toFixed(2);
+		return {
+			value,
+			unit: "TB",
+			fullUnit: "Terabyte",
+			formatted: `${value} TB`
+		};
+	}
+	const value = num.toFixed(1);
+	return {
+		value,
+		unit: "GB",
+		fullUnit: "Gigabyte",
+		formatted: `${value} GB`
+	};
+}
+function formatDataSizeFromGb(gbValue) {
+	return splitDataSizeFromGb(gbValue).formatted;
+}
+//#endregion
 //#region src/components/quota/QuotaView.jsx
 function QuotaView({ activeOffice = "cabang", onNavigateCustomer }) {
 	const [quotaList, setQuotaList] = (0, import_react.useState)([]);
@@ -37430,13 +37475,13 @@ function QuotaView({ activeOffice = "cabang", onNavigateCustomer }) {
 				},
 				{
 					label: "Total Trafik",
-					value: `${totalTraffic.toFixed(1)} GB`,
+					value: formatDataSizeFromGb(totalTraffic),
 					colorScheme: "emerald",
 					subLabel: "Bulan Berjalan"
 				},
 				{
 					label: "Rata-Rata",
-					value: `${avgTraffic.toFixed(1)} GB`,
+					value: formatDataSizeFromGb(avgTraffic),
 					colorScheme: "purple",
 					subLabel: "Per Pelanggan"
 				}
@@ -37672,17 +37717,20 @@ function QuotaView({ activeOffice = "cabang", onNavigateCustomer }) {
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "shrink-0 text-right",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-black text-xs sm:text-sm text-slate-900",
-											children: [
-												item.terpakai_gb != null ? item.terpakai_gb.toFixed(1) : "0.0",
-												" ",
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "text-[10px] text-slate-500 font-normal",
-													children: "GB"
-												})
-											]
-										})
+										children: (() => {
+											const usage = splitDataSizeFromGb(item.terpakai_gb);
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "font-black text-xs sm:text-sm text-slate-900",
+												children: [
+													usage.value,
+													" ",
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[10px] text-slate-500 font-normal",
+														children: usage.unit
+													})
+												]
+											});
+										})()
 									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -37826,17 +37874,20 @@ function QuotaView({ activeOffice = "cabang", onNavigateCustomer }) {
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", {
 											className: "py-2.5 px-3 text-center",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "font-black text-slate-900",
-												children: [
-													item.terpakai_gb != null ? item.terpakai_gb.toFixed(1) : "0.0",
-													" ",
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "text-xs text-slate-600 font-normal",
-														children: "GB"
-													})
-												]
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											children: [(() => {
+												const usage = splitDataSizeFromGb(item.terpakai_gb);
+												return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "font-black text-slate-900",
+													children: [
+														usage.value,
+														" ",
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+															className: "text-xs text-slate-600 font-normal",
+															children: usage.unit
+														})
+													]
+												});
+											})(), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "w-20 bg-slate-100 h-1.5 rounded-full mx-auto mt-1 overflow-hidden",
 												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 													className: `h-full rounded-full ${item.terpakai_gb > 150 ? "bg-rose-500" : item.terpakai_gb > 100 ? "bg-amber-500" : "bg-cyan-500"}`,
@@ -43023,6 +43074,9 @@ new PortalApiService();
 function PortalLegalModal({ isOpen, onClose, initialTab = "privasi" }) {
 	const [activeTab, setActiveTab] = (0, import_react.useState)(initialTab);
 	(0, import_react.useEffect)(() => {
+		if (isOpen) setActiveTab(initialTab);
+	}, [isOpen, initialTab]);
+	(0, import_react.useEffect)(() => {
 		if (!isOpen) return;
 		const handleKeyDown = (e) => {
 			if (e.key === "Escape") {
@@ -43043,7 +43097,7 @@ function PortalLegalModal({ isOpen, onClose, initialTab = "privasi" }) {
 			role: "dialog",
 			"aria-modal": "true",
 			"aria-labelledby": "portal-legal-modal-title",
-			className: "w-full max-w-sm bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col relative select-none animate-in zoom-in-95 duration-150 max-h-[62vh] sm:max-h-[480px]",
+			className: "w-full max-w-sm bg-white text-slate-800 rounded-2xl shadow-xl border border-slate-200 overflow-hidden flex flex-col relative select-none animate-in zoom-in-95 duration-150 max-h-[82dvh] sm:max-h-[540px]",
 			onClick: (e) => e.stopPropagation(),
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -43069,16 +43123,16 @@ function PortalLegalModal({ isOpen, onClose, initialTab = "privasi" }) {
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "px-4 pt-2.5 pb-2 bg-slate-50/50 border-b border-slate-100 shrink-0",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "grid grid-cols-2 p-0.5 bg-slate-200/60 rounded-lg text-xs",
+						className: "grid grid-cols-2 items-stretch p-0.5 bg-slate-200/60 rounded-lg text-xs",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							onClick: () => setActiveTab("privasi"),
-							className: `py-1.5 px-3 rounded-md transition cursor-pointer text-xs font-medium text-center ${activeTab === "privasi" ? "bg-white text-slate-900 font-semibold shadow-xs" : "text-slate-600 hover:text-slate-900"}`,
+							className: `py-1.5 px-2 rounded-md transition cursor-pointer text-[11px] sm:text-xs font-medium text-center whitespace-nowrap ${activeTab === "privasi" ? "bg-white text-slate-900 font-semibold shadow-xs" : "text-slate-600 hover:text-slate-900"}`,
 							children: "Kebijakan Privasi"
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							onClick: () => setActiveTab("syarat"),
-							className: `py-1.5 px-3 rounded-md transition cursor-pointer text-xs font-medium text-center ${activeTab === "syarat" ? "bg-white text-slate-900 font-semibold shadow-xs" : "text-slate-600 hover:text-slate-900"}`,
+							className: `py-1.5 px-2 rounded-md transition cursor-pointer text-[11px] sm:text-xs font-medium text-center whitespace-nowrap ${activeTab === "syarat" ? "bg-white text-slate-900 font-semibold shadow-xs" : "text-slate-600 hover:text-slate-900"}`,
 							children: "Syarat & Ketentuan"
 						})]
 					})
@@ -43228,14 +43282,14 @@ function PortalLegalModal({ isOpen, onClose, initialTab = "privasi" }) {
 					})] })
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "px-4 py-3 border-t border-slate-100 bg-white flex items-center justify-between shrink-0 font-sans",
+					className: "px-4 py-3 border-t border-slate-100 bg-white flex items-center justify-between gap-2 shrink-0 font-sans",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "text-[11px] text-slate-400 font-normal",
+						className: "text-[11px] text-slate-400 font-normal truncate",
 						children: "Pembaruan: November 2026"
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: onClose,
-						className: "px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition active:scale-98 cursor-pointer min-h-[36px] flex items-center justify-center",
+						className: "px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs shadow-xs transition active:scale-98 cursor-pointer min-h-[36px] flex items-center justify-center shrink-0 whitespace-nowrap",
 						children: "Saya Mengerti"
 					})]
 				})
@@ -44675,16 +44729,16 @@ function PortalNotificationsPage({ customer, dashboardData, onBack, onNavigate }
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex gap-2 pt-1",
+							className: "grid grid-cols-2 gap-2 items-stretch pt-1",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								onClick: () => setNotifToDelete(null),
-								className: "flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer",
-								children: "Tidak (Esc)"
+								className: "py-2.5 px-3 min-h-[42px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer flex items-center justify-center whitespace-nowrap",
+								children: "Tidak"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								onClick: handleConfirmDelete,
-								className: "flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs",
+								className: "py-2.5 px-3 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap",
 								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ya, Hapus" })
 							})]
 						})
@@ -44719,17 +44773,17 @@ function PortalNotificationsPage({ customer, dashboardData, onBack, onNavigate }
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex gap-2 pt-1",
+							className: "grid grid-cols-2 gap-2 items-stretch pt-1",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								onClick: () => setShowClearAllModal(false),
-								className: "flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer",
-								children: "Batal (Esc)"
+								className: "py-2.5 px-3 min-h-[42px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer flex items-center justify-center whitespace-nowrap",
+								children: "Batal"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								onClick: handleConfirmClearAll,
-								className: "flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ya, Hapus Semua" })
+								className: "py-2.5 px-3 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Hapus Semua" })
 							})]
 						})
 					]
@@ -45204,32 +45258,35 @@ function ConnectedDevicesModal({ isOpen, onClose, devices, loading, scanning, on
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "p-3.5 sm:p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/90 gap-2 shrink-0",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-2.5",
+						className: "flex items-center gap-2.5 min-w-0 flex-1",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-xs shrink-0",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-5 h-5" })
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-1.5",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-								id: "connected-devices-modal-title",
-								className: "text-sm sm:text-base font-bold text-slate-900 leading-tight truncate",
-								children: "Perangkat Terhubung"
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "text-xs font-bold text-blue-600",
-								children: [
-									"(",
-									onlineDevices.length,
-									" aktif)"
-								]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0 flex-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-1.5 min-w-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									id: "connected-devices-modal-title",
+									className: "text-sm sm:text-base font-bold text-slate-900 leading-tight truncate",
+									children: "Perangkat Terhubung"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-xs font-bold text-blue-600 shrink-0 whitespace-nowrap",
+									children: [
+										"(",
+										onlineDevices.length,
+										" aktif)"
+									]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight truncate",
+								children: "Daftar perangkat dalam 1 jaringan modem Anda"
 							})]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight",
-							children: "Daftar perangkat dalam 1 jaringan modem Anda"
-						})] })]
+						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 						type: "button",
 						onClick: onClose,
-						className: "w-8 h-8 rounded-lg bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center border border-slate-200 transition cursor-pointer",
+						className: "w-8 h-8 rounded-lg bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-600 flex items-center justify-center border border-slate-200 transition cursor-pointer shrink-0",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 					})]
 				}),
@@ -45481,23 +45538,26 @@ function ConnectedDevicesModal({ isOpen, onClose, devices, loading, scanning, on
 				confirmModal.isOpen && confirmModal.device && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: "absolute inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-150",
 					children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150 p-5 text-left",
+						className: "w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-150 p-5 text-left",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-3 mb-3",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: `w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${confirmModal.isBlocking ? "bg-red-100 text-red-600" : "bg-emerald-100 text-emerald-600"}`,
 									children: confirmModal.isBlocking ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "w-5 h-5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "w-5 h-5" })
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
-									className: "text-sm font-black text-slate-900 leading-tight",
-									children: confirmModal.isBlocking ? "Blokir Akses Perangkat?" : "Buka Blokir Perangkat?"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-[11px] text-slate-500 font-medium",
-									children: getDeviceDisplayName(confirmModal.device)
-								})] })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0 flex-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+										className: "text-sm font-black text-slate-900 leading-tight",
+										children: confirmModal.isBlocking ? "Blokir Akses Perangkat?" : "Buka Blokir Perangkat?"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11px] text-slate-500 font-medium truncate",
+										children: getDeviceDisplayName(confirmModal.device)
+									})]
+								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "p-3 rounded-xl bg-slate-50 border border-slate-100 mb-4 text-xs text-slate-600 leading-relaxed",
+								className: "p-3 rounded-xl bg-slate-50 border border-slate-100 mb-4 text-xs text-slate-600 leading-relaxed break-words",
 								children: confirmModal.isBlocking ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 									"Akses internet untuk perangkat ",
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
@@ -45525,7 +45585,7 @@ function ConnectedDevicesModal({ isOpen, onClose, devices, loading, scanning, on
 								] })
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center gap-2",
+								className: "grid grid-cols-2 gap-2 items-stretch",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
 									onClick: () => setConfirmModal({
@@ -45533,13 +45593,13 @@ function ConnectedDevicesModal({ isOpen, onClose, devices, loading, scanning, on
 										device: null,
 										isBlocking: true
 									}),
-									className: "flex-1 py-2 px-3 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition active:scale-95 cursor-pointer",
+									className: "py-2 px-3 min-h-[42px] rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold transition active:scale-95 cursor-pointer flex items-center justify-center whitespace-nowrap",
 									children: "Batal"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									type: "button",
 									onClick: handleExecuteToggleBlock,
-									className: `flex-1 py-2 px-3 rounded-xl text-white text-xs font-bold shadow-md transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 ${confirmModal.isBlocking ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"}`,
-									children: confirmModal.isBlocking ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ya, Blokir" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ya, Buka Blokir" })] })
+									className: `py-2 px-3 min-h-[42px] rounded-xl text-white text-xs font-bold shadow-md transition active:scale-95 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap ${confirmModal.isBlocking ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"}`,
+									children: confirmModal.isBlocking ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ban, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ya, Blokir" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LockOpen, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Buka Blokir" })] })
 								})]
 							})
 						]
@@ -46035,37 +46095,49 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 					})]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center justify-around py-2 px-3 text-xs border-b border-slate-100 bg-white shrink-0 font-mono",
+					className: "grid grid-cols-2 sm:flex sm:items-center sm:justify-around gap-x-3 gap-y-1.5 py-2 px-3 text-xs border-b border-slate-100 bg-white shrink-0 font-mono",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-1 text-slate-600",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ping:" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-bold text-blue-700",
+							className: "flex items-center gap-1 text-slate-600 min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "shrink-0",
+								children: "Ping:"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-bold text-blue-700 truncate",
 								children: pingMs !== null ? `${pingMs} ms` : "-"
 							})]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-px h-3 bg-slate-200" }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "hidden sm:block w-px h-3 bg-slate-200" }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-1 text-slate-600",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Jitter:" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-bold text-cyan-700",
+							className: "flex items-center gap-1 text-slate-600 min-w-0 justify-end sm:justify-start",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "shrink-0",
+								children: "Jitter:"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-bold text-cyan-700 truncate",
 								children: jitterMs !== null ? `${jitterMs} ms` : "-"
 							})]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-px h-3 bg-slate-200" }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "hidden sm:block w-px h-3 bg-slate-200" }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-1 text-slate-600",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Paket:" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "font-bold text-slate-800",
+							className: "flex items-center gap-1 text-slate-600 min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "shrink-0",
+								children: "Paket:"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "font-bold text-slate-800 truncate",
 								children: [targetSpeed, "M"]
 							})]
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-px h-3 bg-slate-200" }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "hidden sm:block w-px h-3 bg-slate-200" }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center gap-1 text-slate-600",
+							className: "flex items-center gap-1 text-slate-600 min-w-0 justify-end sm:justify-start",
 							title: "IP Modem ONT Pelanggan",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "IP:" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "font-bold text-blue-700",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "shrink-0",
+								children: "IP:"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-bold text-blue-700 truncate",
 								children: customer?.ip_router || "10.x.x.x"
 							})]
 						})
@@ -46166,6 +46238,14 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 				!isConnectedToHomeWifi && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "absolute inset-0 z-30 backdrop-blur-md bg-white/95 flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300",
 					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: onClose,
+							"aria-label": "Tutup",
+							title: "Tutup",
+							className: "absolute top-3.5 right-3.5 w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-700 flex items-center justify-center transition active:scale-90 cursor-pointer",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "w-28 h-24 mb-1 drop-shadow-md",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PortalActiveMascot, {
@@ -46190,29 +46270,20 @@ function SpeedTestModal({ isOpen, onClose, targetSpeed = 10, latencyValue = null
 							children: "Jalur 1: Sambungkan HP ke WiFi rumah untuk uji speed riil modem. Jalur 2: Jika internet/WiFi rumah sedang mati, laporkan kendala lewat data seluler."
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex flex-wrap items-center gap-2 w-full max-w-xs",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: handleRecheckConnection,
-									disabled: checkingWifi,
-									className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50",
-									style: { background: "#2563eb" },
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${checkingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang" })]
-								}),
-								onReportIssue && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-									type: "button",
-									onClick: onReportIssue,
-									className: "inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs transition active:scale-95 cursor-pointer",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Lapor Kendala" })]
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: onClose,
-									className: "px-3 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-xs transition active:scale-95 cursor-pointer",
-									children: "Tutup"
-								})
-							]
+							className: `grid ${onReportIssue ? "grid-cols-2" : "grid-cols-1"} gap-2 items-stretch w-full max-w-xs`,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: handleRecheckConnection,
+								disabled: checkingWifi,
+								className: "inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer disabled:opacity-50 whitespace-nowrap",
+								style: { background: "#2563eb" },
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 shrink-0 ${checkingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang" })]
+							}), onReportIssue && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: onReportIssue,
+								className: "inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs transition active:scale-95 cursor-pointer whitespace-nowrap",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Lapor Kendala" })]
+							})]
 						})
 					]
 				}),
@@ -46286,11 +46357,11 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 		kuota_terpakai_gb: 0,
 		periode_bulan: "-"
 	};
-	const kuotaTerpakai = kuotaData.kuota_terpakai_gb !== void 0 && kuotaData.kuota_terpakai_gb !== null ? Number(kuotaData.kuota_terpakai_gb).toFixed(1) : "0.0";
+	const kuotaNum = Number(kuotaData.kuota_terpakai_gb || 0);
+	const kuotaDisplay = splitDataSizeFromGb(kuotaNum);
 	const rxPowerValue = signal.rx_power !== void 0 && signal.rx_power !== null ? Number(signal.rx_power).toFixed(2) : "-";
 	const suhuOntValue = signal.suhu_ont !== void 0 && signal.suhu_ont !== null ? Math.round(signal.suhu_ont) : "-";
 	const latencyValue = signal.latency_ms !== void 0 && signal.latency_ms !== null ? Math.round(signal.latency_ms) : "-";
-	const kuotaNum = parseFloat(kuotaTerpakai) || 0;
 	const kuotaBarPercent = Math.min(100, Math.max(5, Math.round(kuotaNum / Math.max(50, Math.ceil(kuotaNum / 50) * 50) * 100)));
 	const getInitials = (namaStr) => {
 		if (!namaStr || namaStr === "-") return "US";
@@ -46380,36 +46451,36 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 				dashboardData: data,
 				customer,
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "flex items-center gap-4 pt-1",
+					className: "flex items-center gap-3 pt-1",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "shrink-0 relative w-28 h-24 sm:w-32 sm:h-28 flex items-center justify-center",
+						className: "shrink-0 relative w-24 h-20 sm:w-28 sm:h-24 flex items-center justify-center",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-0 rounded-full bg-cyan-400/20 blur-xl pointer-events-none" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "relative z-10 pointer-events-none select-none transition-transform hover:scale-105",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PortalActiveMascot, {
 								data,
-								className: "w-28 h-22 sm:w-32 sm:h-26 drop-shadow-lg"
+								className: "w-24 h-20 sm:w-28 sm:h-24 drop-shadow-lg"
 							})
 						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex-1 min-w-0",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
-								className: "text-lg font-extrabold text-white leading-tight tracking-tight",
+								className: "text-base sm:text-lg font-extrabold text-white leading-tight tracking-tight truncate",
 								children: "Kondisi Perangkat"
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-xs text-blue-100/90 mt-0.5 leading-snug",
+								className: "text-[11px] sm:text-xs text-blue-100/90 mt-0.5 leading-snug",
 								children: "Status fisik & performa modem"
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "mt-2.5 flex items-center gap-3",
+								className: "mt-2.5 flex flex-wrap items-center gap-2 sm:gap-3",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex flex-col",
+									className: "flex flex-col min-w-0",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "flex items-center gap-1 text-[9px] font-bold text-cyan-200 uppercase tracking-tight",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Gauge, { className: "w-3 h-3 text-cyan-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Speed Test" })]
 									}), lastSpeedTestData && lastSpeedTestData.download !== null ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "text-xs font-bold font-mono text-white leading-none mt-0.5",
+										className: "text-xs font-bold font-mono text-white leading-none mt-0.5 whitespace-nowrap",
 										children: [
 											"↓",
 											Number(lastSpeedTestData.download).toFixed(1),
@@ -46420,7 +46491,7 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 											})
 										]
 									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "text-xs font-bold font-mono text-white leading-none mt-0.5",
+										className: "text-xs font-bold font-mono text-white leading-none mt-0.5 whitespace-nowrap",
 										children: ["- ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "text-[10px] text-blue-200 font-normal",
 											children: "Mbps"
@@ -46429,7 +46500,7 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: handleOpenSpeedTestModal,
-									className: "inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-600 active:scale-98 text-white font-semibold text-xs shadow-xs transition-all cursor-pointer shrink-0",
+									className: "inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-600 active:scale-98 text-white font-semibold text-xs shadow-xs transition-all cursor-pointer shrink-0 whitespace-nowrap",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Gauge, { className: "w-3.5 h-3.5 stroke-[2.2]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Uji Speed" })]
 								})]
 							})
@@ -46512,34 +46583,34 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: openDevicesModal,
-									className: "flex items-center gap-3 p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left",
+									className: "flex items-center gap-2.5 p-2.5 sm:p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left min-w-0",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "w-11 h-11 rounded-[16px] bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-5 h-5 stroke-[2]" })
+										className: "w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Smartphone, { className: "w-4 h-4 sm:w-5 sm:h-5 stroke-[2]" })
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "min-w-0 flex-1",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight",
+											className: "text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight truncate",
 											children: "Perangkat"
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "text-[10px] text-slate-500 font-medium mt-0.5",
+											className: "text-[10px] text-slate-500 font-medium mt-0.5 truncate",
 											children: "Cek Terhubung"
 										})]
 									})]
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: () => onNavigate("wifi"),
-									className: "flex items-center gap-3 p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left",
+									className: "flex items-center gap-2.5 p-2.5 sm:p-3 rounded-xl bg-slate-50/80 hover:bg-blue-50/60 border border-slate-100 hover:border-blue-200 active:scale-[0.98] transition-all cursor-pointer group text-left min-w-0",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "w-11 h-11 rounded-[16px] bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wifi, { className: "w-5 h-5 stroke-[2]" })
+										className: "w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 shrink-0",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Wifi, { className: "w-4 h-4 sm:w-5 sm:h-5 stroke-[2]" })
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "min-w-0 flex-1",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight",
+											className: "text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight truncate",
 											children: "Kelola WiFi"
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "text-[10px] text-slate-500 font-medium mt-0.5",
+											className: "text-[10px] text-slate-500 font-medium mt-0.5 truncate",
 											children: "Nama & Sandi"
 										})]
 									})]
@@ -46547,18 +46618,18 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "grid grid-cols-12 gap-3 w-full",
+							className: "grid grid-cols-2 gap-2.5 sm:gap-3 w-full",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "col-span-5 bg-white rounded-2xl p-3.5 border border-slate-200/70 flex flex-col justify-between shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)]",
+								className: "min-w-0 bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/70 flex flex-col justify-between overflow-hidden shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)]",
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-										className: "text-sm font-bold text-slate-900 tracking-tight",
+										className: "text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate",
 										children: "Pemakaian Kuota"
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center gap-2.5 my-2.5",
+										className: "flex items-center gap-2 my-2.5 min-w-0",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "relative w-12 h-12 flex items-center justify-center shrink-0",
+											className: "relative w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center shrink-0",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 												className: "w-full h-full -rotate-90",
 												viewBox: "0 0 56 56",
@@ -46581,7 +46652,7 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 													strokeLinecap: "round"
 												})]
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
-												className: "absolute w-5 h-5 text-blue-600",
+												className: "absolute w-4 h-4 sm:w-5 sm:h-5 text-blue-600",
 												viewBox: "0 0 24 24",
 												fill: "none",
 												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
@@ -46593,49 +46664,55 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 												})
 											})]
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "min-w-0",
+											className: "min-w-0 flex-1",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "font-mono text-xl font-bold text-slate-900 leading-none",
-												children: kuotaTerpakai
-											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: "text-[11px] font-medium text-slate-500 leading-tight mt-1",
-												children: "GB Terpakai"
+												className: "font-mono text-lg sm:text-xl font-bold text-slate-900 leading-none tabular-nums truncate",
+												children: kuotaDisplay.value
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight mt-1 truncate",
+												children: [kuotaDisplay.unit, " Terpakai"]
 											})]
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 										type: "button",
 										onClick: () => onNavigate("kuota"),
-										className: "w-full inline-flex items-center justify-between text-xs font-semibold text-blue-600 hover:text-blue-700 active:scale-98 transition pt-2 border-t border-slate-100 cursor-pointer text-left",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Detail Kuota" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5 stroke-[2.2] shrink-0" })]
+										className: "w-full inline-flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-blue-600 hover:text-blue-700 active:scale-98 transition pt-2 border-t border-slate-100 cursor-pointer text-left",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "truncate",
+											children: "Detail Kuota"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-3.5 h-3.5 stroke-[2.2] shrink-0" })]
 									})
 								]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "col-span-7 relative bg-blue-600 rounded-2xl p-3.5 flex flex-col justify-between overflow-hidden shadow-xs text-white",
-								style: { clipPath: "polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 0 100%)" },
+								className: "min-w-0 relative bg-blue-600 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden shadow-xs text-white",
+								style: { clipPath: "polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%)" },
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "absolute top-0 right-0 w-[24px] h-[24px] bg-blue-800 rounded-bl-lg pointer-events-none",
+										className: "absolute top-0 right-0 w-[22px] h-[22px] bg-blue-800 rounded-bl-lg pointer-events-none",
 										style: { clipPath: "polygon(0 0, 0 100%, 100% 100%)" }
 									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-											className: "text-sm font-bold text-white tracking-tight",
-											children: "Tagihan Iuran"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-medium text-blue-100 mt-0.5",
-											children: customer.status_pembayaran === "BELUM_BAYAR" || customer.status_tagihan === "MENUNGGAK" ? "Belum Dibayar" : "Sudah Lunas"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "font-mono text-xl font-bold text-white tracking-tight mt-2 mb-2",
-											children: ["Rp ", Number(customer.harga_paket || 15e4).toLocaleString("id-ID")]
-										})
-									] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "min-w-0 pr-3",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+												className: "text-xs sm:text-sm font-bold text-white tracking-tight truncate",
+												children: "Tagihan Iuran"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-[11px] sm:text-xs font-medium text-blue-100 mt-0.5 truncate",
+												children: customer.status_pembayaran === "BELUM_BAYAR" || customer.status_tagihan === "MENUNGGAK" ? "Belum Dibayar" : "Sudah Lunas"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "font-mono text-base sm:text-xl font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate",
+												children: ["Rp ", Number(customer.harga_paket || 15e4).toLocaleString("id-ID")]
+											})
+										]
+									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
 										onClick: () => onNavigate("pembayaran"),
-										className: "w-full bg-white hover:bg-blue-50 active:scale-[0.99] transition-all text-blue-900 font-bold text-xs py-2 px-3 rounded-xl cursor-pointer text-center shadow-xs",
+										className: "w-full bg-white hover:bg-blue-50 active:scale-[0.99] transition-all text-blue-900 font-bold text-[11px] sm:text-xs py-2 px-2.5 sm:px-3 rounded-xl cursor-pointer text-center shadow-xs whitespace-nowrap",
 										children: "Detail Tagihan"
 									})
 								]
@@ -47095,12 +47172,12 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 										className: "p-3.5 hover:bg-slate-50/60 space-y-1.5 transition",
 										children: [
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between",
+												className: "flex items-center justify-between gap-2",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "text-xs font-mono font-bold text-slate-800",
+													className: "text-xs font-mono font-bold text-slate-800 min-w-0 truncate",
 													children: t.id_tiket
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-2",
+													className: "flex items-center gap-2 shrink-0",
 													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 														className: `inline-flex items-center gap-1 text-xs font-bold ${t.status === "SELESAI" ? "text-emerald-600" : "text-blue-600"}`,
 														children: [t.status === "SELESAI" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5" }) : t.status === "DIPROSES" || t.status === "DICEK_ADMIN" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t.status })]
@@ -47199,17 +47276,17 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex gap-2 pt-1",
+							className: "grid grid-cols-2 gap-2 items-stretch pt-1",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								onClick: () => setTicketToDelete(null),
-								className: "flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer",
-								children: "Batal (Esc)"
+								className: "py-2.5 px-3 min-h-[42px] rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-bold transition cursor-pointer flex items-center justify-center whitespace-nowrap",
+								children: "Batal"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
 								onClick: () => handleDeleteTicket(ticketToDelete.id_tiket),
 								disabled: deletingId === ticketToDelete.id_tiket,
-								className: "flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer",
+								className: "py-2.5 px-3 min-h-[42px] rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap",
 								children: deletingId === ticketToDelete.id_tiket ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Ya, Hapus" })
 							})]
 						})
@@ -47225,7 +47302,7 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 					role: "dialog",
 					"aria-modal": "true",
 					"aria-labelledby": "create-ticket-title",
-					className: "max-w-sm w-full bg-white rounded-2xl p-5 border border-gray-200 shadow-2xl space-y-4",
+					className: "max-w-sm w-full max-h-[90dvh] overflow-y-auto bg-white rounded-2xl p-5 border border-gray-200 shadow-2xl space-y-4",
 					onClick: (e) => e.stopPropagation(),
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex items-center justify-between pb-2 border-b border-gray-100",
@@ -47257,7 +47334,7 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
 									value: kategori,
 									onChange: (e) => setKategori(e.target.value),
-									className: "w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition cursor-pointer",
+									className: "w-full px-3 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition cursor-pointer",
 									children: [
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
 											value: "Koneksi Internet Lambat atau Terputus-putus",
@@ -47310,7 +47387,7 @@ function PortalTicketsTab({ customer, dashboardData, onOpenNotifications, hasUnr
 									value: deskripsi,
 									onChange: (e) => setDeskripsi(e.target.value),
 									placeholder: "Tuliskan keterangan tambahan jika ada (opsional)...",
-									className: "w-full px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition"
+									className: "w-full px-3 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition"
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -47577,38 +47654,38 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 								className: "divide-y divide-slate-100 text-xs",
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between py-2.5",
+										className: "flex items-center justify-between gap-3 py-2.5",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-slate-500 font-medium",
+											className: "text-slate-500 font-medium shrink-0",
 											children: "Nama WiFi (SSID)"
 										}), fetchingWifi && !currentWifi.nama_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-28 h-4 bg-slate-200 rounded animate-pulse" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-bold text-slate-900 font-mono text-sm",
+											className: "font-bold text-slate-900 font-mono text-xs sm:text-sm truncate text-right min-w-0",
 											children: currentWifi.nama_wifi || "-"
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between py-2.5",
+										className: "flex items-center justify-between gap-3 py-2.5",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-slate-500 font-medium",
+											className: "text-slate-500 font-medium shrink-0",
 											children: "Kata Sandi Sekarang"
 										}), fetchingWifi && !currentWifi.password_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-24 h-4 bg-slate-200 rounded animate-pulse" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex items-center gap-2",
+											className: "flex items-center gap-1.5 min-w-0 justify-end",
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "font-mono font-bold text-slate-900 text-sm",
+													className: "font-mono font-bold text-slate-900 text-xs sm:text-sm truncate",
 													children: showCurrentPassword ? currentWifi.password_wifi || "-" : "••••••••"
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
 													onClick: () => setShowCurrentPassword(!showCurrentPassword),
-													className: "p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer",
+													className: "p-1 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer shrink-0",
 													"aria-label": "Lihat kata sandi",
 													children: showCurrentPassword ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EyeOff, { className: "w-4 h-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "w-4 h-4" })
 												}),
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 													type: "button",
 													onClick: handleCopyPassword,
-													className: "p-1 rounded-md text-blue-600 hover:text-blue-800 cursor-pointer",
+													className: "p-1 rounded-md text-blue-600 hover:text-blue-800 cursor-pointer shrink-0",
 													"aria-label": "Salin kata sandi",
 													title: "Salin Kata Sandi",
 													children: copied ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-4 h-4 text-emerald-600" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-4 h-4" })
@@ -47617,21 +47694,21 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center justify-between py-2.5",
+										className: "flex items-center justify-between gap-3 py-2.5",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-slate-500 font-medium",
+											className: "text-slate-500 font-medium shrink-0",
 											children: "Status Sambungan:"
 										}), fetchingWifi && !currentWifi.client_ip ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "inline-flex items-center gap-1.5 text-xs font-medium text-slate-400",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5 animate-spin text-blue-500" }), "Memeriksa sambungan..."]
+											className: "inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 text-right",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5 animate-spin text-blue-500 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Memeriksa sambungan..." })]
 										}) : currentWifi.is_connected_to_home_wifi ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5 text-emerald-600" }), "Tersambung di WiFi Rumah"]
+											className: "inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 text-right",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5 text-emerald-600 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Tersambung di WiFi Rumah" })]
 										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex flex-col items-end gap-0.5",
+											className: "flex flex-col items-end gap-0.5 min-w-0",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 												className: "inline-flex items-center gap-1.5 text-xs font-bold text-rose-600",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-rose-600" }), "Tidak Tersambung"]
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-rose-600 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Tidak Tersambung" })]
 											}), needsLocationGps && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 												className: "text-[11px] text-slate-500 text-right",
 												children: "Aktifkan Lokasi (GPS) HP untuk verifikasi WiFi"
@@ -47699,7 +47776,7 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 									})]
 								})
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "relative",
+								className: "relative min-h-[300px]",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
 									onSubmit: handleChangeWifi,
 									className: "p-4 pt-2 space-y-3.5 text-xs font-semibold",
@@ -47718,7 +47795,7 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 													value: namaWifi,
 													onChange: (e) => setNamaWifi(e.target.value),
 													placeholder: "Contoh: WiFi-Keluarga-Berkah",
-													className: "w-full pl-9 pr-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+													className: "w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
 												})]
 											})]
 										}),
@@ -47740,7 +47817,7 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 														value: passwordWifi,
 														onChange: (e) => setPasswordWifi(e.target.value),
 														placeholder: "Minimal 8 karakter kombinasi",
-														className: "w-full pl-9 pr-10 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+														className: "w-full pl-9 pr-10 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														type: "button",
@@ -47770,7 +47847,7 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 														value: konfirmasiPassword,
 														onChange: (e) => setKonfirmasiPassword(e.target.value),
 														placeholder: "Ketik ulang kata sandi baru",
-														className: "w-full pl-9 pr-10 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
+														className: "w-full pl-9 pr-10 py-2.5 min-h-[44px] rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 focus:bg-white transition disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
 													}),
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														type: "button",
@@ -47785,23 +47862,23 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 											type: "submit",
 											disabled: loading || !currentWifi.is_connected_to_home_wifi,
-											className: "w-full mt-2 py-3 px-4 rounded-xl text-white font-bold text-xs shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
+											className: "w-full mt-2 py-3 px-4 min-h-[44px] rounded-xl text-white font-bold text-xs shadow-md active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none",
 											style: { background: "#2563eb" },
 											children: loading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-4 h-4 animate-spin" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Simpan Perubahan WiFi" })] })
 										})
 									]
 								}), !currentWifi.is_connected_to_home_wifi && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "absolute inset-0 z-20 backdrop-blur-md bg-white/90 flex flex-col items-center justify-center p-6 text-center animate-in fade-in duration-300 rounded-b-2xl",
+									className: "absolute inset-0 z-20 backdrop-blur-md bg-white/95 flex flex-col items-center justify-center px-4 py-5 text-center animate-in fade-in duration-300 rounded-b-xl",
 									children: [
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "w-28 h-24 mb-1 drop-shadow-md",
+											className: "w-24 h-20 sm:w-28 sm:h-24 mb-1 drop-shadow-md",
 											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PortalActiveMascot, {
 												mascotKey: "security",
 												className: "w-full h-full"
 											})
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-black uppercase tracking-wider mb-2",
+											className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-2",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-3.5 h-3.5 text-blue-600 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Proteksi Keamanan WiFi" })]
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
@@ -47813,18 +47890,18 @@ function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotification
 											children: "Jalur 1: Sambungkan HP ke WiFi rumah ini lalu cek ulang sambungan. Jalur 2: Jika internet/modem rumah sedang mati, gunakan data seluler untuk melapor gangguan."
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "flex flex-wrap items-center justify-center gap-2 w-full max-w-xs",
+											className: `grid ${onNavigate ? "grid-cols-2" : "grid-cols-1"} gap-2 items-stretch w-full max-w-xs`,
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 												type: "button",
 												onClick: fetchWifiDetails,
-												className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer",
+												className: "inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl text-white font-bold text-xs shadow-md active:scale-95 transition cursor-pointer whitespace-nowrap",
 												style: { background: "#2563eb" },
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${fetchingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang" })]
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 shrink-0 ${fetchingWifi ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Cek Ulang" })]
 											}), onNavigate && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 												type: "button",
 												onClick: () => onNavigate("kendala"),
-												className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs active:scale-95 transition cursor-pointer",
-												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-rose-600" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Lapor Gangguan" })]
+												className: "inline-flex items-center justify-center gap-1.5 px-3 py-2.5 min-h-[42px] rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs shadow-2xs active:scale-95 transition cursor-pointer whitespace-nowrap",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 text-rose-600 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Lapor Kendala" })]
 											})]
 										})
 									]
@@ -47883,7 +47960,8 @@ function PortalQuotaTab({ customer, dashboardData, onOpenNotifications, hasUnrea
 	(0, import_react.useEffect)(() => {
 		if (dashboardData?.kuota && !kuotaData) fetchKuota();
 	}, [dashboardData]);
-	const totalGB = kuotaData?.kuota_terpakai_gb !== void 0 && kuotaData?.kuota_terpakai_gb !== null ? Number(kuotaData.kuota_terpakai_gb).toFixed(1) : dashboardData?.kuota?.kuota_terpakai_gb !== void 0 && dashboardData?.kuota?.kuota_terpakai_gb !== null ? Number(dashboardData.kuota.kuota_terpakai_gb).toFixed(1) : "0.0";
+	const kuotaNum = kuotaData?.kuota_terpakai_gb !== void 0 && kuotaData?.kuota_terpakai_gb !== null ? Number(kuotaData.kuota_terpakai_gb) : dashboardData?.kuota?.kuota_terpakai_gb !== void 0 && dashboardData?.kuota?.kuota_terpakai_gb !== null ? Number(dashboardData.kuota.kuota_terpakai_gb) : 0;
+	const totalDisplay = splitDataSizeFromGb(kuotaNum);
 	const rawPaketNama = kuotaData?.kecepatan_paket || dashboardData?.kuota?.kecepatan_paket || customer?.paket || "-";
 	const cleanPaketLabel = (raw) => {
 		if (!raw || raw === "-") return "-";
@@ -47892,7 +47970,6 @@ function PortalQuotaTab({ customer, dashboardData, onOpenNotifications, hasUnrea
 		return `Paket ${trimmed}`;
 	};
 	const paketNama = cleanPaketLabel(rawPaketNama);
-	const kuotaNum = parseFloat(totalGB) || 0;
 	const kuotaBarPercent = Math.min(100, Math.max(8, Math.round(kuotaNum / Math.max(50, Math.ceil(kuotaNum / 50) * 50) * 100)));
 	const getDynamicEmptyHistory = () => {
 		const list = [];
@@ -47911,7 +47988,7 @@ function PortalQuotaTab({ customer, dashboardData, onOpenNotifications, hasUnrea
 	};
 	const history = (kuotaData?.usage_history && kuotaData.usage_history.length > 0 ? kuotaData.usage_history : getDynamicEmptyHistory()).slice(-7);
 	const maxGB = Math.max(...history.map((h) => Number(h.pemakaian_gb || 0)), 1);
-	const total7Days = history.reduce((acc, curr) => acc + Number(curr.pemakaian_gb || 0), 0).toFixed(1);
+	const total7DaysGb = history.reduce((acc, curr) => acc + Number(curr.pemakaian_gb || 0), 0);
 	const getInitials = (namaStr) => {
 		if (!namaStr) return "AT";
 		const parts = namaStr.replace(/[^a-zA-Z\s]/g, " ").trim().split(/\s+/).filter(Boolean);
@@ -47960,10 +48037,10 @@ function PortalQuotaTab({ customer, dashboardData, onOpenNotifications, hasUnrea
 										className: "flex items-baseline gap-1.5",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: "text-3xl sm:text-4xl font-bold tracking-tight font-mono text-slate-900",
-											children: totalGB
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											children: totalDisplay.value
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 											className: "text-sm font-semibold text-slate-500",
-											children: "GB Terpakai"
+											children: [totalDisplay.unit, " Terpakai"]
 										})]
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -48030,12 +48107,13 @@ function PortalQuotaTab({ customer, dashboardData, onOpenNotifications, hasUnrea
 									const val = Number(item.pemakaian_gb || 0);
 									const heightPercent = maxGB > 0 ? Math.max(18, Math.round(val / maxGB * 100)) : 50;
 									const dayLabel = (item.tanggal || "").split(" ")[0] || idx + 1;
+									const valLabel = val >= 1e3 ? `${(val / 1e3).toFixed(1)}T` : Number(val.toFixed(1));
 									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex-1 h-full flex flex-col items-center justify-end gap-1.5",
+										className: "flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1.5",
 										children: [
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: "text-[10px] sm:text-[11px] font-bold text-slate-800 font-mono leading-none",
-												children: val
+												className: "text-[10px] sm:text-[11px] font-bold text-slate-800 font-mono leading-none truncate max-w-full",
+												children: valLabel
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "w-full flex-1 max-h-[86px] flex items-end justify-center",
@@ -48059,11 +48137,7 @@ function PortalQuotaTab({ customer, dashboardData, onOpenNotifications, hasUnrea
 								className: "mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Satuan: GB (Gigabyte)" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 									className: "font-mono font-bold text-slate-900",
-									children: [
-										"Total 7 hari: ",
-										total7Days,
-										" GB"
-									]
+									children: ["Total 7 hari: ", formatDataSizeFromGb(total7DaysGb)]
 								})]
 							})
 						]
@@ -48089,9 +48163,9 @@ function PortalQuotaTab({ customer, dashboardData, onOpenNotifications, hasUnrea
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "text-xs text-slate-600 font-medium",
 									children: item.tanggal
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "text-xs font-bold font-mono text-slate-900",
-									children: [Number(item.pemakaian_gb || 0), " GB"]
+									children: formatDataSizeFromGb(item.pemakaian_gb)
 								})]
 							}, idx))
 						})]
@@ -48536,20 +48610,20 @@ function PortalProfileTab({ customer, dashboardData, onNavigate, onCustomerUpdat
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
 									onClick: () => setIsPasswordExpanded(!isPasswordExpanded),
-									className: "w-full p-4 flex items-center justify-between text-left hover:bg-gray-50/70 transition cursor-pointer",
+									className: "w-full p-3.5 flex items-center justify-between text-left hover:bg-slate-50/70 transition cursor-pointer",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "flex items-center gap-3",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0",
+											className: "w-9 h-9 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0",
 											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-5 h-5" })
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "portal-body-bold text-gray-900",
+											className: "text-xs font-bold text-slate-900",
 											children: "Ganti Kata Sandi Akun"
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "portal-caption text-gray-500 font-medium",
+											className: "text-[11px] text-slate-500 font-medium",
 											children: "Amankan akses masuk portal mandiri"
 										})] })]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: `w-4 h-4 text-gray-400 transition-transform duration-200 shrink-0 ${isPasswordExpanded ? "rotate-180" : ""}` })]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: `w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${isPasswordExpanded ? "rotate-180" : ""}` })]
 								}), isPasswordExpanded && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 									className: "p-4 pt-1 space-y-4 border-t border-gray-100 bg-gray-50/50",
 									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
@@ -48569,7 +48643,7 @@ function PortalProfileTab({ customer, dashboardData, onNavigate, onCustomerUpdat
 														value: passwordBaru,
 														onChange: (e) => setPasswordBaru(e.target.value),
 														placeholder: "Minimal 6 karakter",
-														className: "w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[42px]"
+														className: "w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[44px]"
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														type: "button",
 														onClick: () => setShowPasswordBaru(!showPasswordBaru),
@@ -48592,7 +48666,7 @@ function PortalProfileTab({ customer, dashboardData, onNavigate, onCustomerUpdat
 														value: konfirmasiPassword,
 														onChange: (e) => setKonfirmasiPassword(e.target.value),
 														placeholder: "Ulangi kata sandi baru",
-														className: "w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[42px]"
+														className: "w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-white border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[44px]"
 													}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 														type: "button",
 														onClick: () => setShowPasswordKonfirm(!showPasswordKonfirm),
@@ -48677,7 +48751,7 @@ function PortalProfileTab({ customer, dashboardData, onNavigate, onCustomerUpdat
 					role: "dialog",
 					"aria-modal": "true",
 					"aria-labelledby": "portal-profile-edit-title",
-					className: "w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden animate-scaleUp",
+					className: "w-full max-w-sm max-h-[90dvh] overflow-y-auto bg-white rounded-2xl shadow-2xl border border-gray-100 animate-scaleUp",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "p-4 pb-3 border-b border-gray-100 flex items-center justify-between",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -48711,7 +48785,7 @@ function PortalProfileTab({ customer, dashboardData, onNavigate, onCustomerUpdat
 									value: nama,
 									onChange: (e) => setNama(e.target.value),
 									placeholder: "Nama Lengkap...",
-									className: "w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:border-blue-600 min-h-[42px]"
+									className: "w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 focus:outline-none focus:border-blue-600 min-h-[44px]"
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -48725,7 +48799,7 @@ function PortalProfileTab({ customer, dashboardData, onNavigate, onCustomerUpdat
 									value: noHp,
 									onChange: (e) => setNoHp(e.target.value),
 									placeholder: "Contoh: 08123456789",
-									className: "w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[42px]"
+									className: "w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 font-mono focus:outline-none focus:border-blue-600 min-h-[44px]"
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -48739,7 +48813,7 @@ function PortalProfileTab({ customer, dashboardData, onNavigate, onCustomerUpdat
 									value: alamat,
 									onChange: (e) => setAlamat(e.target.value),
 									placeholder: "Alamat rumah tempat terpasang modem...",
-									className: "w-full px-3.5 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-900 focus:outline-none focus:border-blue-600"
+									className: "w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm sm:text-xs text-gray-900 focus:outline-none focus:border-blue-600 min-h-[44px]"
 								})]
 							}),
 							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -48902,7 +48976,7 @@ function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex items-center justify-between gap-2",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-						className: "font-mono text-base font-black text-gray-900 tracking-wider tabular-nums",
+						className: "font-mono text-sm sm:text-base font-black text-gray-900 tracking-wider tabular-nums min-w-0 break-all",
 						children: vaTampil(kanal.va_number)
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 						type: "button",
@@ -49297,45 +49371,45 @@ function PortalPaymentTab({ customer, dashboardData, onBack, onOpenNotifications
 										className: "mt-3 divide-y divide-gray-100 text-xs",
 										children: [
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between py-2",
+												className: "flex items-center justify-between gap-2 py-2",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "text-gray-500 font-medium",
+													className: "text-gray-500 font-medium shrink-0",
 													children: "Paket aktif"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "font-bold text-blue-700",
+													className: "font-bold text-blue-700 text-right",
 													children: paketNama
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between py-2",
+												className: "flex items-center justify-between gap-2 py-2",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "text-gray-500 font-medium",
+													className: "text-gray-500 font-medium shrink-0",
 													children: "Jenis langganan"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: `font-bold ${billingModeLabel === "-" ? "text-slate-400" : "text-gray-900"}`,
+													className: `font-bold text-right ${billingModeLabel === "-" ? "text-slate-400" : "text-gray-900"}`,
 													children: billingModeLabel
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between py-2",
+												className: "flex items-center justify-between gap-2 py-2",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "text-gray-500 font-medium",
+													className: "text-gray-500 font-medium shrink-0",
 													children: "Periode tagihan"
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "font-bold text-gray-900",
+													className: "font-bold text-gray-900 text-right",
 													children: periodeTeks(activeBill.billing_period) || activeBill.number || "Bulan Berjalan"
 												})]
 											}),
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between py-2",
+												className: "flex items-center justify-between gap-2 py-2",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "text-gray-500 font-medium",
+													className: "text-gray-500 font-medium shrink-0",
 													children: "Batas jatuh tempo"
 												}), activeBill.overdue ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-													className: "font-bold text-amber-700 inline-flex items-center gap-1",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [tanggalTeks(activeBill.due_date), " (Terlambat)"] })]
+													className: "font-bold text-amber-700 inline-flex items-center justify-end gap-1 text-right",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [tanggalTeks(activeBill.due_date), " (Terlambat)"] })]
 												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "font-bold text-gray-900",
+													className: "font-bold text-gray-900 text-right",
 													children: tanggalTeks(activeBill.due_date)
 												})]
 											})
@@ -49345,12 +49419,15 @@ function PortalPaymentTab({ customer, dashboardData, onBack, onOpenNotifications
 										className: "mt-4 pt-3 border-t border-gray-100 space-y-2.5",
 										children: [
 											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center justify-between",
+												className: "flex items-center justify-between gap-2",
 												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-													className: "text-xs font-black text-gray-900 uppercase tracking-wide flex items-center gap-1.5",
-													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Landmark, { className: "w-4 h-4 text-blue-600" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Pilih Bank Pembayaran (Virtual Account)" })]
+													className: "text-xs font-black text-gray-900 uppercase tracking-wide flex items-center gap-1.5 min-w-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Landmark, { className: "w-4 h-4 text-blue-600 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "truncate",
+														children: "Pilih Bank Pembayaran (Virtual Account)"
+													})]
 												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-													className: "text-[10px] font-bold text-gray-500",
+													className: "text-[10px] font-bold text-gray-500 shrink-0 whitespace-nowrap",
 													children: [availableChannels.length, " Bank"]
 												})]
 											}),
@@ -49530,7 +49607,7 @@ function PortalErrorView({ errorCode = 404, title = "Halaman Tidak Ditemukan", d
 					children: description
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "mt-5 flex flex-row items-center justify-center gap-2 max-w-xs mx-auto",
+					className: "mt-5 flex flex-wrap items-stretch justify-center gap-2 max-w-xs mx-auto",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
@@ -49539,22 +49616,22 @@ function PortalErrorView({ errorCode = 404, title = "Halaman Tidak Ditemukan", d
 								else if (onBackToHome) onBackToHome();
 								else window.location.href = "/teknocust";
 							},
-							className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 hover:text-slate-900 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[40px] cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "w-3.5 h-3.5 text-slate-600" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Kembali" })]
+							className: "flex-1 min-w-[96px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 hover:text-slate-900 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[42px] cursor-pointer whitespace-nowrap",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "w-3.5 h-3.5 text-slate-600 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Kembali" })]
 						}),
 						onRetry && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: onRetry,
-							className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[40px] cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5 text-blue-600" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Coba Lagi" })]
+							className: "flex-1 min-w-[96px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[42px] cursor-pointer whitespace-nowrap",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5 text-blue-600 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Coba Lagi" })]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							type: "button",
 							onClick: onBackToHome || (() => {
 								window.location.href = "/teknocust";
 							}),
-							className: "flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition active:scale-[0.98] min-h-[40px] cursor-pointer",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(House, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: primaryActionLabel })]
+							className: "flex-1 min-w-[96px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition active:scale-[0.98] min-h-[42px] cursor-pointer whitespace-nowrap",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(House, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: primaryActionLabel })]
 						})
 					]
 				})

@@ -44,8 +44,8 @@ export function PortalErrorView({
           {description}
         </p>
 
-        {/* Tombol Aksi 1 Baris Horizontal */}
-        <div className="mt-5 flex flex-row items-center justify-center gap-2 max-w-xs mx-auto">
+        {/* Tombol Aksi Responsif */}
+        <div className="mt-5 flex flex-wrap items-stretch justify-center gap-2 max-w-xs mx-auto">
           <button
             type="button"
             onClick={() => {
@@ -57,9 +57,9 @@ export function PortalErrorView({
                 window.location.href = '/teknocust';
               }
             }}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 hover:text-slate-900 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[40px] cursor-pointer"
+            className="flex-1 min-w-[96px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 hover:text-slate-900 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[42px] cursor-pointer whitespace-nowrap"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-slate-600" />
+            <ArrowLeft className="w-3.5 h-3.5 text-slate-600 shrink-0" />
             <span>Kembali</span>
           </button>
 
@@ -67,9 +67,9 @@ export function PortalErrorView({
             <button
               type="button"
               onClick={onRetry}
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[40px] cursor-pointer"
+              className="flex-1 min-w-[96px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 font-bold text-xs shadow-2xs transition active:scale-[0.98] min-h-[42px] cursor-pointer whitespace-nowrap"
             >
-              <RefreshCw className="w-3.5 h-3.5 text-blue-600" />
+              <RefreshCw className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span>Coba Lagi</span>
             </button>
           )}
@@ -77,9 +77,9 @@ export function PortalErrorView({
           <button
             type="button"
             onClick={onBackToHome || (() => { window.location.href = '/teknocust' })}
-            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition active:scale-[0.98] min-h-[40px] cursor-pointer"
+            className="flex-1 min-w-[96px] inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs transition active:scale-[0.98] min-h-[42px] cursor-pointer whitespace-nowrap"
           >
-            <Home className="w-3.5 h-3.5" />
+            <Home className="w-3.5 h-3.5 shrink-0" />
             <span>{primaryActionLabel}</span>
           </button>
         </div>
