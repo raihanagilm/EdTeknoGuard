@@ -410,6 +410,32 @@ export function SpeedTestModal({
         if (json.ok && json.is_connected_to_home_wifi !== undefined) {
           isConnected = json.is_connected_to_home_wifi === true;
         }
+        // Opsi A: Verifikasi langsung dari AndroidBridge (jika dibuka di Aplikasi Android)
+        if (typeof window !== 'undefined' && window.AndroidBridge?.getConnectedSsid) {
+          try {
+            const normalizeSsid = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            const androidSsid = normalizeSsid(window.AndroidBridge.getConnectedSsid());
+            const targetSsid = normalizeSsid(json.nama_wifi || customer?.nama_wifi);
+            isConnected = Boolean(androidSsid && targetSsid && androidSsid === targetSsid);
+          } catch {
+            isConnected = false;
+          }
+        } else if (!isConnected && json.ip_router) {
+          // Opsi B: Local gateway probe hanya untuk browser non-Android
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 1500);
+            await fetch(`http://${json.ip_router}/`, {
+              mode: 'no-cors',
+              cache: 'no-store',
+              signal: controller.signal
+            });
+            clearTimeout(timer);
+            isConnected = true;
+          } catch {
+            isConnected = false;
+          }
+        }
       }
 
       setLocalWifiConnected(isConnected);
