@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import React, { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from 'react'
 import {
   ShieldAlert,
   Lock,
@@ -17,30 +17,76 @@ import {
   X
 } from 'lucide-react'
 
-// Technical English Standard View Components (P9-01)
-import { DashboardView } from './components/dashboard/DashboardView'
-import { SettingsView } from './components/settings/SettingsView'
-import { CustomersView } from './components/customers/CustomersView'
-import { OpticalLogsView } from './components/optical_logs/OpticalLogsView'
-import { TicketsView } from './components/tickets/TicketsView'
-import { QuotaView } from './components/quota/QuotaView'
-import { BillingView } from './components/billing/BillingView'
-import { ActivityLogsView } from './components/activity_logs/ActivityLogsView'
-import { UsersView } from './components/users/UsersView'
-import { BranchOfficesView } from './components/offices/BranchOfficesView'
-import { OfficeManagementView } from './components/offices/OfficeManagementView'
-import { NotificationsView } from './components/notifications/NotificationsView'
+// Lazy-loaded Route & Module Views (Code-Splitting untuk mempercepat first load & refresh)
+const lazyNamed = (loader, exportName) =>
+  lazy(() => loader().then((m) => ({ default: m[exportName] })))
+
+const DashboardView = lazyNamed(() => import('./components/dashboard/DashboardView'), 'DashboardView')
+const SettingsView = lazyNamed(() => import('./components/settings/SettingsView'), 'SettingsView')
+const CustomersView = lazyNamed(() => import('./components/customers/CustomersView'), 'CustomersView')
+const OpticalLogsView = lazyNamed(() => import('./components/optical_logs/OpticalLogsView'), 'OpticalLogsView')
+const TicketsView = lazyNamed(() => import('./components/tickets/TicketsView'), 'TicketsView')
+const QuotaView = lazyNamed(() => import('./components/quota/QuotaView'), 'QuotaView')
+const BillingView = lazyNamed(() => import('./components/billing/BillingView'), 'BillingView')
+const ActivityLogsView = lazyNamed(() => import('./components/activity_logs/ActivityLogsView'), 'ActivityLogsView')
+const UsersView = lazyNamed(() => import('./components/users/UsersView'), 'UsersView')
+const BranchOfficesView = lazyNamed(() => import('./components/offices/BranchOfficesView'), 'BranchOfficesView')
+const OfficeManagementView = lazyNamed(() => import('./components/offices/OfficeManagementView'), 'OfficeManagementView')
+const ErrorView = lazyNamed(() => import('./components/common/ErrorView'), 'ErrorView')
+const LoginView = lazyNamed(() => import('./components/auth/LoginView'), 'LoginView')
+const PortalPelangganApp = lazyNamed(() => import('./portal/PortalCustomerApp'), 'PortalCustomerApp')
+
 import { Sidebar, MobileNav } from './components/layout/Navigation'
 import { AppHeader } from './components/layout/AppHeader'
-import { ErrorView } from './components/common/ErrorView'
 import { ConfirmSaveModal } from './components/common/Modals'
 import { ConfirmDialogModal } from './components/common/ConfirmDialogModal'
-import { LoginView } from './components/auth/LoginView'
-import { PortalCustomerApp as PortalPelangganApp } from './portal/PortalCustomerApp'
-import {
-  showDesktopNotification,
-  autoRequestDesktopNotificationPermission
-} from './utils/webNotification'
+import { autoRequestDesktopNotificationPermission } from './utils/webNotification'
+import { queryClient } from './lib/queryClient'
+import { monitoringKeys, useKantorsQuery } from './hooks/useMonitoringQueries'
+
+function RouteSkeletonFallback() {
+  return (
+    <div className="w-full max-w-6xl mx-auto p-4 sm:p-6 space-y-4 animate-pulse" aria-busy="true">
+      <div className="h-24 rounded-xl bg-white/80 border border-slate-200/70" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="h-20 rounded-xl bg-white/80 border border-slate-200/70" />
+        <div className="h-20 rounded-xl bg-white/80 border border-slate-200/70" />
+        <div className="h-20 rounded-xl bg-white/80 border border-slate-200/70" />
+        <div className="h-20 rounded-xl bg-white/80 border border-slate-200/70" />
+      </div>
+      <div className="h-64 rounded-xl bg-white/80 border border-slate-200/70" />
+    </div>
+  )
+}
+
+const SWR_NOC_PREFIX = 'edtekno_swr_'
+const readSwrCache = (key, maxAgeMs = 600000) => {
+  try {
+    const raw = sessionStorage.getItem(`${SWR_NOC_PREFIX}${key}`)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed.ts !== 'number' || (Date.now() - parsed.ts) > maxAgeMs) {
+      return null
+    }
+    return parsed.data ?? null
+  } catch (_) {
+    return null
+  }
+}
+
+const writeSwrCache = (key, data) => {
+  try {
+    sessionStorage.setItem(`${SWR_NOC_PREFIX}${key}`, JSON.stringify({ ts: Date.now(), data }))
+  } catch (_) {}
+}
+
+const clearNocSwrCache = () => {
+  try {
+    Object.keys(sessionStorage).forEach((k) => {
+      if (k.startsWith(SWR_NOC_PREFIX)) sessionStorage.removeItem(k)
+    })
+  } catch (_) {}
+}
 
 // URL Path to Module Tab Mapping Helper (Tersedia secara global di atas komponen App)
 function getTabFromPath(path) {
@@ -149,28 +195,38 @@ export default function App() {
       return 'pusat'
     }
   })
-  const [kantorList, setKantorList] = useState([
-    { kode: 'pusat', nama: 'Pusat' },
-    { kode: 'cabang', nama: 'Cabang' }
-  ])
-  const [currentUser, setCurrentUser] = useState({
-    id: 1,
-    username: 'admin',
-    nama_lengkap: 'Administrator NOC',
-    role: 'super admin',
-    allowed_kantor: 'all'
+  const [currentUser, setCurrentUser] = useState(() => {
+    const cached = readSwrCache('current_user', 600000)
+    return cached || {
+      id: 1,
+      username: 'admin',
+      nama_lengkap: 'Administrator NOC',
+      role: 'super admin',
+      allowed_kantor: 'all'
+    }
   })
-  const [unreadTickets, setUnreadTickets] = useState(0)
-  const [totalUnreadNotifications, setTotalUnreadNotifications] = useState(0)
-  const [notificationList, setNotificationList] = useState([])
-  const [isNotificationOpen, setIsNotificationOpen] = useState(false)
-  const [notificationLoading, setNotificationLoading] = useState(false)
   const [logsInitialSearch, setLogsInitialSearch] = useState('')
   const [ticketInitialSearch, setTicketInitialSearch] = useState('')
-  const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
   const [logoutModalOpen, setLogoutModalOpen] = useState(false)
-  const headerMenuRef = useRef(null)
   const isSyncingFcmRef = useRef(false)
+
+  const isPortalRoute =
+    window.location.pathname.startsWith('/portal') ||
+    window.location.pathname.startsWith('/mytekno') ||
+    window.location.pathname.startsWith('/teknocust')
+
+  const { data: queriedKantors } = useKantorsQuery({
+    enabled: isAuthenticated && !isPortalRoute
+  })
+  const kantorList = useMemo(
+    () => (Array.isArray(queriedKantors) && queriedKantors.length > 0
+      ? queriedKantors
+      : [
+          { kode: 'pusat', nama: 'Pusat' },
+          { kode: 'cabang', nama: 'Cabang' }
+        ]),
+    [queriedKantors]
+  )
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     try {
@@ -180,29 +236,18 @@ export default function App() {
     }
   })
 
-  const handleToggleSidebar = (val) => {
+  const handleToggleSidebar = useCallback((val) => {
     setSidebarCollapsed(val)
     try {
       localStorage.setItem('edtekno_sidebar_collapsed', val ? 'true' : 'false')
     } catch {}
-  }
-
-  const handleNavigateCustomer = (namaOrId) => {
-    setCustomerSearchQuery(namaOrId || '')
-    handleTabChange('pelanggan')
-  }
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (headerMenuRef.current && !headerMenuRef.current.contains(event.target)) {
-        setHeaderMenuOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  const handleSwitchOffice = (officeKey) => {
+  const handleOpenLogoutModal = useCallback(() => {
+    setLogoutModalOpen(true)
+  }, [])
+
+  const handleSwitchOffice = useCallback((officeKey) => {
     if (!officeKey) return
     const clean = officeKey.trim().toLowerCase()
     setActiveOffice(clean)
@@ -217,30 +262,16 @@ export default function App() {
       }
       window.history.replaceState({}, '', url.pathname + url.search)
     } catch (_) {}
-  }
-
-  // Fetch daftar kantor dinamis
-  const fetchKantorList = async () => {
-    try {
-      const res = await fetch('/api/kantor/list')
-      if (res.ok) {
-        const data = await res.json()
-        if (data.status === 'success' && data.kantors && data.kantors.length > 0) {
-          setKantorList(data.kantors)
-        }
-      }
-    } catch (e) {
-      console.warn('Failed to fetch kantor list:', e)
-    }
-  }
+  }, [])
 
   useEffect(() => {
-    if (!isAuthenticated) return
-    fetchKantorList()
-    const handleKantorUpdate = () => fetchKantorList()
+    if (!isAuthenticated || isPortalRoute) return
+    const handleKantorUpdate = () => {
+      queryClient.invalidateQueries({ queryKey: monitoringKeys.kantors() })
+    }
     window.addEventListener('edtekno_kantor_updated', handleKantorUpdate)
     return () => window.removeEventListener('edtekno_kantor_updated', handleKantorUpdate)
-  }, [isAuthenticated])
+  }, [isAuthenticated, isPortalRoute])
 
   // Pastikan activeOffice selalu berada dalam daftar kantor yang diizinkan untuk user aktif
   useEffect(() => {
@@ -271,9 +302,7 @@ export default function App() {
     }
   }, [isAuthenticated, currentUser, kantorList, activeOffice])
 
-  // Telemetry Scanner & Realtime Clock State
-  const [isScanningActive, setIsScanningActive] = useState(true)
-  const [scanPercent, setScanPercent] = useState(78)
+  // Telemetry & Filter State
   const [filterStatus, setFilterStatus] = useState('ALL')
   // =========================================================================
   // STATE PENGATURAN SISTEM (3 TAB RESMI LENGKAP)
@@ -334,7 +363,7 @@ export default function App() {
           polling_interval_minutes: parseInt(pollingInterval, 10) || 20,
           warning_threshold_dbm: parseFloat(warnThreshold) || -26.0,
           critical_threshold_dbm: parseFloat(critThreshold) || -27.0,
-          scheduler_status: isScanningActive ? 'RUNNING' : 'STOPPED',
+          scheduler_status: (queryClient.getQueryData(monitoringKeys.status(activeOffice))?.scheduler_status === 'STOPPED') ? 'STOPPED' : 'RUNNING',
           default_modem_credentials: modemCredentials,
           night_mode_enabled: Boolean(nightModeEnabled),
           night_mode_start: nightModeStart || '22:00',
@@ -368,42 +397,54 @@ export default function App() {
   const [mikrotikAutoSync, setMikrotikAutoSync] = useState(true)
 
   // Fetch Settings From Backend FastAPI (Thresholds & Credentials per active office)
-  const fetchBackendSettings = async (targetKantor = activeOffice) => {
+  const applySettingsPayload = (data) => {
+    if (!data) return
+    if (data.polling_interval_minutes !== undefined && data.polling_interval_minutes !== null) {
+      setPollingInterval(data.polling_interval_minutes)
+    }
+    if (data.warning_threshold_dbm !== undefined && data.warning_threshold_dbm !== null) {
+      setWarnThreshold(data.warning_threshold_dbm)
+    }
+    if (data.critical_threshold_dbm !== undefined && data.critical_threshold_dbm !== null) {
+      setCritThreshold(data.critical_threshold_dbm)
+    }
+    if (data.alert_waiting_interval_minutes) setAlertWaitingInterval(data.alert_waiting_interval_minutes)
+    if (data.night_mode_enabled !== undefined) setNightModeEnabled(data.night_mode_enabled)
+    if (data.night_mode_start) setNightModeStart(data.night_mode_start)
+    if (data.night_mode_end) setNightModeEnd(data.night_mode_end)
+    if (data.app_vibration_enabled !== undefined) {
+      setAppVibration(Boolean(data.app_vibration_enabled))
+      try {
+        localStorage.setItem('tekno_personal_vibration_enabled', String(data.app_vibration_enabled))
+      } catch (_) {}
+    }
+    if (data.default_modem_credentials !== undefined) {
+      setModemCredentials(Array.isArray(data.default_modem_credentials) ? data.default_modem_credentials : [])
+    }
+    if (data.mikrotik_host) setMikrotikHost(data.mikrotik_host)
+    if (data.mikrotik_port) setMikrotikPort(data.mikrotik_port)
+    if (data.mikrotik_user) setMikrotikUser(data.mikrotik_user)
+    if (data.mikrotik_password !== undefined) setMikrotikPassword(data.mikrotik_password)
+    if (data.mikrotik_kantor) setMikrotikKantor(data.mikrotik_kantor)
+    if (data.mikrotik_auto_sync !== undefined) setMikrotikAutoSync(data.mikrotik_auto_sync)
+  }
+
+  const fetchBackendSettings = async (targetKantor = activeOffice, force = false) => {
     if (!isAuthenticated) return
-    setSettingsLoading(true)
+    const cacheKey = `settings_${targetKantor || 'all'}`
+    const cached = readSwrCache(cacheKey, 300000)
+    if (cached) {
+      applySettingsPayload(cached)
+      if (!force && activeTab !== 'pengaturan') return
+    }
+    if (!cached) setSettingsLoading(true)
     try {
       const q = targetKantor && targetKantor !== 'all' ? `?kantor=${targetKantor}` : ''
       const res = await fetch(`/api/pengaturan${q}`)
       if (res.ok) {
         const data = await res.json()
-        if (data.polling_interval_minutes !== undefined && data.polling_interval_minutes !== null) {
-          setPollingInterval(data.polling_interval_minutes)
-        }
-        if (data.warning_threshold_dbm !== undefined && data.warning_threshold_dbm !== null) {
-          setWarnThreshold(data.warning_threshold_dbm)
-        }
-        if (data.critical_threshold_dbm !== undefined && data.critical_threshold_dbm !== null) {
-          setCritThreshold(data.critical_threshold_dbm)
-        }
-        if (data.alert_waiting_interval_minutes) setAlertWaitingInterval(data.alert_waiting_interval_minutes)
-        if (data.night_mode_enabled !== undefined) setNightModeEnabled(data.night_mode_enabled)
-        if (data.night_mode_start) setNightModeStart(data.night_mode_start)
-        if (data.night_mode_end) setNightModeEnd(data.night_mode_end)
-        if (data.app_vibration_enabled !== undefined) {
-          setAppVibration(Boolean(data.app_vibration_enabled))
-          try {
-            localStorage.setItem('tekno_personal_vibration_enabled', String(data.app_vibration_enabled))
-          } catch (_) {}
-        }
-        if (data.default_modem_credentials !== undefined) {
-          setModemCredentials(Array.isArray(data.default_modem_credentials) ? data.default_modem_credentials : [])
-        }
-        if (data.mikrotik_host) setMikrotikHost(data.mikrotik_host)
-        if (data.mikrotik_port) setMikrotikPort(data.mikrotik_port)
-        if (data.mikrotik_user) setMikrotikUser(data.mikrotik_user)
-        if (data.mikrotik_password !== undefined) setMikrotikPassword(data.mikrotik_password)
-        if (data.mikrotik_kantor) setMikrotikKantor(data.mikrotik_kantor)
-        if (data.mikrotik_auto_sync !== undefined) setMikrotikAutoSync(data.mikrotik_auto_sync)
+        applySettingsPayload(data)
+        writeSwrCache(cacheKey, data)
       }
     } catch (err) {
       console.warn('Backend offline / using simulated state:', err)
@@ -412,214 +453,75 @@ export default function App() {
     }
   }
 
-  // Live Monitoring State from Backend
-  const [liveKpi, setLiveKpi] = useState({
-    total_monitored: 0,
-    normal: 0,
-    warning: 0,
-    critical: 0,
-    los: 0,
-    target_kantor: 'cabang'
-  })
-  const [liveScanProgress, setLiveScanProgress] = useState(0)
-  const [isLiveScanning, setIsLiveScanning] = useState(false)
-
-  const fetchLiveDashboardData = async () => {
-    try {
-      const encodedOffice = encodeURIComponent(activeOffice)
-      const q = activeOffice && activeOffice !== 'all' ? `?kantor=${encodedOffice}&_t=${Date.now()}` : `?_t=${Date.now()}`
-      const fetchOpts = { cache: 'no-store', headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' } }
-      const [statusRes, kpiRes, meRes, notifRes] = await Promise.all([
-        fetch(`/api/monitoring/status${q}`, fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch(`/api/monitoring/kpi${q}`, fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch(`/api/auth/me?_t=${Date.now()}`, fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null),
-        fetch(`/api/notifications/poll${q}`, fetchOpts).then(r => r.ok ? r.json() : null).catch(() => null)
-      ])
-
-      if (statusRes) {
-        setIsScanningActive(statusRes.status === 'RUNNING' || statusRes.is_scanning)
-        setIsLiveScanning(Boolean(statusRes.is_scanning))
-        if (statusRes.scan_progress) {
-          setLiveScanProgress(statusRes.scan_progress.percent || 0)
-        }
-      }
-
-      if (kpiRes) {
-        setLiveKpi(kpiRes)
-      }
-
-      if (meRes && meRes.authenticated && meRes.user) {
-        setIsAuthenticated(true)
-        setCurrentUser(meRes.user)
-
-        // Sinkronisasi Token FCM dari Android Bridge ke Database
-        if (window.AndroidBridge && typeof window.AndroidBridge.getFcmToken === 'function') {
-          try {
-            const token = window.AndroidBridge.getFcmToken()
-            if (token && token.length > 20) {
-              const syncKey = `edtekno_synced_fcm_token_${meRes.user.id || meRes.user.username || 'user'}`
-              const lastSyncedToken = sessionStorage.getItem(syncKey)
-              if (lastSyncedToken !== token && !isSyncingFcmRef.current) {
-                isSyncingFcmRef.current = true
-                fetch('/api/notifications/register-fcm', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  credentials: 'include',
-                  body: JSON.stringify({ fcm_token: token })
-                }).then(r => {
-                  if (r.ok) sessionStorage.setItem(syncKey, token)
-                }).catch(() => {}).finally(() => {
-                  isSyncingFcmRef.current = false
-                })
-              }
-            }
-          } catch (_) {}
-        }
-
-        if (window.AndroidBridge && typeof window.AndroidBridge.notifyLoginSuccess === 'function') {
-          try {
-            window.AndroidBridge.notifyLoginSuccess()
-          } catch (_) {}
-        }
-      }
-
-      if (notifRes) {
-        // unread_tickets_count KHUSUS untuk tiket keluhan / kendala pelanggan
-        if (typeof notifRes.unread_tickets_count === 'number') {
-          setUnreadTickets(notifRes.unread_tickets_count)
-        } else if (Array.isArray(notifRes.notifications)) {
-          // Fallback: hitung notifikasi yang bertipe tiket
-          const ticketNotifs = notifRes.notifications.filter(n => n.type === 'ticket' || n.target_tab === 'tiket')
-          setUnreadTickets(ticketNotifs.length)
-        }
-
-        // total_unread untuk pusat notifikasi / lonceng
-        if (typeof notifRes.total_unread === 'number') {
-          setTotalUnreadNotifications(notifRes.total_unread)
-        } else if (Array.isArray(notifRes.notifications)) {
-          setTotalUnreadNotifications(notifRes.notifications.length)
-        }
-
-        if (Array.isArray(notifRes.notifications)) {
-          setNotificationList(notifRes.notifications)
-
-          // ═══ WEB NOTIFICATIONS API (WINDOWS DESKTOP CHROME/EDGE) ═══
-          // Memunculkan pop-up Windows Desktop Notification sesuai matriks Hak Akses Role
-          try {
-            const alertedKey = 'edtekno_alerted_desktop_notifs'
-            let alertedSet = new Set()
-            try {
-              const saved = sessionStorage.getItem(alertedKey)
-              if (saved) alertedSet = new Set(JSON.parse(saved))
-            } catch (_) {}
-
-            const userRole = (currentUser?.role || 'teknisi').toLowerCase()
-            const userAllowed = Array.isArray(currentUser?.allowed_kantor)
-              ? currentUser.allowed_kantor.map(k => String(k).toLowerCase())
-              : []
-            const isSuperAdmin = userRole === 'super admin' || currentUser?.username === 'admin'
-
-            notifRes.notifications.forEach((item) => {
-              // 1. Validasi Batasan Wilayah Kantor (hanya loloskan jika kantor wewenang user)
-              const itemKantor = (item.kantor || '').toLowerCase()
-              if (!isSuperAdmin && itemKantor && itemKantor !== 'all' && userAllowed.length > 0) {
-                if (!userAllowed.includes(itemKantor)) {
-                  return // Lewati notifikasi dari kantor di luar wewenang user
-                }
-              }
-
-              // 2. Klasifikasi Tipe Notifikasi
-              const isCriticalOptik = item.is_critical || item.level === 'los' || item.level === 'critical'
-              const isTicket = item.type === 'ticket' || item.target_tab === 'tiket'
-              const isCredential = item.level === 'invalid' || item.target_status === 'INVALID' || item.type === 'invalid_cred'
-              const isBilling = item.type === 'billing' || item.target_tab === 'pembayaran'
-              const isSystem = item.type === 'system' || item.type === 'config_missing'
-
-              // 3. Matriks Hak Akses Notifikasi Desktop per Role
-              let shouldShowDesktop = false
-              if (isSuperAdmin) {
-                // Super Admin: Menerima seluruh jenis notifikasi desktop dari semua kantor
-                shouldShowDesktop = isCriticalOptik || isTicket || isCredential || isBilling || isSystem
-              } else if (userRole === 'admin') {
-                // Admin Kantor: Tiket Kendala, Kredensial Invalid, & Tagihan Jatuh Tempo (bebas dari alarm redaman optik)
-                shouldShowDesktop = isTicket || isCredential || isBilling
-              } else if (userRole === 'teknisi') {
-                // Teknisi: Tiket Kendala & Sinyal Terputus (LOS) / Redaman Kritis
-                shouldShowDesktop = isTicket || isCriticalOptik
-              }
-
-              if (shouldShowDesktop && item.id && !alertedSet.has(item.id)) {
-                alertedSet.add(item.id)
-                showDesktopNotification(item.title, {
-                  body: item.message,
-                  tag: item.id,
-                  icon: '/tekno-indo-logo.png',
-                  onClick: () => {
-                    handleNotificationItemClick(item)
-                  }
-                })
-              }
+  const syncAndroidFcmForUser = (userObj) => {
+    if (!userObj) return
+    if (window.AndroidBridge && typeof window.AndroidBridge.getFcmToken === 'function') {
+      try {
+        const token = window.AndroidBridge.getFcmToken()
+        if (token && token.length > 20) {
+          const syncKey = `edtekno_synced_fcm_token_${userObj.id || userObj.username || 'user'}`
+          const lastSyncedToken = sessionStorage.getItem(syncKey)
+          if (lastSyncedToken !== token && !isSyncingFcmRef.current) {
+            isSyncingFcmRef.current = true
+            fetch('/api/notifications/register-fcm', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'include',
+              body: JSON.stringify({ fcm_token: token })
+            }).then(r => {
+              if (r.ok) sessionStorage.setItem(syncKey, token)
+            }).catch(() => {}).finally(() => {
+              isSyncingFcmRef.current = false
             })
-
-            sessionStorage.setItem(alertedKey, JSON.stringify(Array.from(alertedSet)))
-          } catch (notifErr) {
-            console.warn('[DesktopNotif] Error triggering desktop notification:', notifErr)
           }
         }
-      }
-    } catch (e) {
-      console.warn('Live monitoring poll failed:', e)
+      } catch (_) {}
+    }
+    if (window.AndroidBridge && typeof window.AndroidBridge.notifyLoginSuccess === 'function') {
+      try {
+        window.AndroidBridge.notifyLoginSuccess()
+      } catch (_) {}
     }
   }
 
-  useEffect(() => {
-    // Jangan lakukan polling background jika pengguna belum login atau sudah logout
-    if (!isAuthenticated || activeTab === 'login' || activeTab === 'portal') {
-      return
+  // Handle Tab Switch with URL PushState and Office Query Preservation
+  const handleTabChange = useCallback((newTab, explicitOffice = null) => {
+    setActiveTab(newTab)
+    try {
+      if (newTab && newTab !== 'login' && newTab !== '404_not_found') {
+        localStorage.setItem('edtekno_active_tab', newTab)
+      }
+    } catch (_) {}
+    const newPath = getPathFromTab(newTab)
+    try {
+      const url = new URL(window.location.href)
+      url.pathname = newPath
+      const effOffice = (explicitOffice || activeOffice || '').trim().toLowerCase()
+      if (effOffice && effOffice !== 'all') {
+        url.searchParams.set('kantor', effOffice)
+      } else {
+        url.searchParams.delete('kantor')
+      }
+      window.history.pushState({}, '', url.pathname + url.search)
+    } catch (_) {
+      if (window.location.pathname !== newPath) {
+        window.history.pushState({}, '', newPath)
+      }
     }
+  }, [activeOffice])
 
-    fetchLiveDashboardData()
-    // Polling cepat setiap 5 detik agar unread badge & notifikasi terupdate otomatis tanpa refresh
-    const interval = setInterval(fetchLiveDashboardData, 5000)
-    return () => clearInterval(interval)
-  }, [activeOffice, isAuthenticated, activeTab])
+  const handleNavigateCustomer = useCallback((namaOrId) => {
+    setCustomerSearchQuery(namaOrId || '')
+    handleTabChange('pelanggan')
+  }, [handleTabChange])
 
-  // Notification Center Handlers
-  const handleNotificationItemClick = async (item) => {
-    setIsNotificationOpen(false)
-
-    // Jika notifikasi berasal dari kantor tertentu, alihkan activeOffice & sinkronkan URL
+  // Navigasi saat item notifikasi diklik dari AppHeader
+  const handleNotificationNavigate = useCallback((item) => {
     const targetKantor = (item.target_kantor || item.kantor || '').trim().toLowerCase()
     if (targetKantor && targetKantor !== 'all') {
       handleSwitchOffice(targetKantor)
     }
 
-    // Notifikasi KRITIS (LOS / CRITICAL) DILARANG DIHAPUS / DI-READ:
-    // Hanya boleh hilang otomatis jika status modem kembali normal di hasil pemantauan
-    const isEmergency = item.level === 'critical' || item.level === 'los' || item.is_critical || item.status_koneksi === 'LOS' || item.status_koneksi === 'CRITICAL' || item.id?.startsWith('batch_los') || item.id?.startsWith('batch_critical')
-    if (!isEmergency) {
-      try {
-        await fetch('/api/notifications/read', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: item.type,
-            reference_id: item.reference_id || item.id,
-            kantor: targetKantor || activeOffice
-          })
-        })
-        // Update local state hanya untuk notifikasi non-kritis
-        setNotificationList(prev => prev.filter(n => n.id !== item.id))
-        setTotalUnreadNotifications(prev => Math.max(0, prev - 1))
-        if (item.type === 'ticket' || item.target_tab === 'tiket') {
-          setUnreadTickets(prev => Math.max(0, prev - 1))
-        }
-      } catch (e) {
-        console.warn('Failed to mark notification read:', e)
-      }
-    }
-
-    // Navigasi sesuai jenis notifikasi dengan direct link per kantor yang presisi
     const targetTab = item.target_tab || 'beranda'
     if (targetTab === 'tiket') {
       if (item.target_filter) {
@@ -650,7 +552,7 @@ export default function App() {
     } else {
       handleTabChange(targetTab, targetKantor)
     }
-  }
+  }, [handleSwitchOffice, handleTabChange])
 
   // Daftarkan window.navigateToTab agar Intent Klik Notifikasi APK Android langsung mengarahkan ke tab, filter, dan kantor yang tepat
   useEffect(() => {
@@ -691,55 +593,7 @@ export default function App() {
     return () => {
       delete window.navigateToTab
     }
-  }, [activeOffice])
-
-  const handleDismissNotificationItem = async (item) => {
-    // Notifikasi KRITIS & LOS dilarang di-dismiss secara manual
-    const isEmergency = item.level === 'critical' || item.level === 'los' || item.is_critical || item.status_koneksi === 'LOS' || item.status_koneksi === 'CRITICAL' || item.id?.startsWith('batch_los') || item.id?.startsWith('batch_critical')
-    if (isEmergency) return
-
-    try {
-      await fetch('/api/notifications/read', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type: item.type,
-          reference_id: item.reference_id || item.id,
-          kantor: item.kantor || activeOffice
-        })
-      })
-      setNotificationList(prev => prev.filter(n => n.id !== item.id))
-      setTotalUnreadNotifications(prev => Math.max(0, prev - 1))
-      if (item.type === 'ticket' || item.target_tab === 'tiket') {
-        setUnreadTickets(prev => Math.max(0, prev - 1))
-      }
-    } catch (e) {
-      console.warn('Failed to dismiss notification item:', e)
-    }
-  }
-
-  const handleMarkAllNotificationsRead = async () => {
-    try {
-      if (notificationList.length === 0) return
-
-      await fetch('/api/notifications/read-all', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          items: notificationList.map(n => ({
-            type: n.type,
-            reference_id: n.reference_id || n.id,
-            kantor: n.kantor || activeOffice
-          }))
-        })
-      })
-      setNotificationList([])
-      setTotalUnreadNotifications(0)
-      setUnreadTickets(0)
-    } catch (e) {
-      console.warn('Failed to mark all notifications read:', e)
-    }
-  }
+  }, [activeOffice, handleSwitchOffice, handleTabChange])
 
   useEffect(() => {
     if (isAuthenticated && currentUser && currentUser.role !== 'teknisi') {
@@ -774,7 +628,7 @@ export default function App() {
       polling_interval_minutes: isNaN(parseInt(pollingInterval, 10)) ? 20 : parseInt(pollingInterval, 10),
       warning_threshold_dbm: isNaN(parseFloat(warnThreshold)) ? -26.0 : parseFloat(warnThreshold),
       critical_threshold_dbm: isNaN(parseFloat(critThreshold)) ? -27.0 : parseFloat(critThreshold),
-      scheduler_status: isScanningActive ? 'RUNNING' : 'STOPPED',
+      scheduler_status: (queryClient.getQueryData(monitoringKeys.status(activeOffice))?.scheduler_status === 'STOPPED') ? 'STOPPED' : 'RUNNING',
       default_modem_user: validCredentials[0]?.username || 'admin',
       default_modem_pass: validCredentials[0]?.password || 'password123',
       default_modem_credentials: validCredentials.length > 0 ? validCredentials : [{ username: 'admin', password: 'password123' }],
@@ -882,20 +736,8 @@ export default function App() {
   }
 
 
-  // Scanner Progress Simulation
-  useEffect(() => {
-    if (!isScanningActive) return
-    const interval = setInterval(() => {
-      setScanPercent((prev) => {
-        if (prev >= 100) return 0
-        return prev + 2
-      })
-    }, 1200)
-    return () => clearInterval(interval)
-  }, [isScanningActive])
-
   // Handle Real Backend Logout
-  const handleLogout = async () => {
+  const handleLogout = useCallback(async () => {
     let fcmToken = null
     if (window.AndroidBridge && typeof window.AndroidBridge.getFcmToken === 'function') {
       try {
@@ -916,6 +758,8 @@ export default function App() {
       localStorage.removeItem('edtekno_auth_status')
       localStorage.removeItem('edtekno_last_active_time')
       localStorage.removeItem('edtekno_active_tab')
+      clearNocSwrCache()
+      queryClient.clear()
       try {
         Object.keys(sessionStorage).forEach((k) => {
           if (k.startsWith('edtekno_synced_fcm_token')) sessionStorage.removeItem(k)
@@ -924,33 +768,7 @@ export default function App() {
       document.cookie = "edteknoguard_session=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT"
       window.history.pushState({}, '', '/login')
     }
-  }
-
-  // Handle Tab Switch with URL PushState and Office Query Preservation
-  const handleTabChange = (newTab, explicitOffice = null) => {
-    setActiveTab(newTab)
-    try {
-      if (newTab && newTab !== 'login' && newTab !== '404_not_found') {
-        localStorage.setItem('edtekno_active_tab', newTab)
-      }
-    } catch (_) {}
-    const newPath = getPathFromTab(newTab)
-    try {
-      const url = new URL(window.location.href)
-      url.pathname = newPath
-      const effOffice = (explicitOffice || activeOffice || '').trim().toLowerCase()
-      if (effOffice && effOffice !== 'all') {
-        url.searchParams.set('kantor', effOffice)
-      } else {
-        url.searchParams.delete('kantor')
-      }
-      window.history.pushState({}, '', url.pathname + url.search)
-    } catch (_) {
-      if (window.location.pathname !== newPath) {
-        window.history.pushState({}, '', newPath)
-      }
-    }
-  }
+  }, [])
 
   // Check backend session & sync browser URL on initial load and popstate
   useEffect(() => {
@@ -1041,7 +859,11 @@ export default function App() {
         const data = await res.json().catch(() => ({}))
         if (res.ok && data.authenticated) {
           setIsAuthenticated(true)
-          if (data.user) setCurrentUser(data.user)
+          if (data.user) {
+            setCurrentUser(data.user)
+            writeSwrCache('current_user', data.user)
+            syncAndroidFcmForUser(data.user)
+          }
           localStorage.setItem('edtekno_auth_status', 'logged_in')
           // Perbarui waktu aktif terakhir (Sliding Inactivity Window)
           localStorage.setItem('edtekno_last_active_time', String(Date.now()))
@@ -1050,6 +872,8 @@ export default function App() {
           setIsAuthenticated(false)
           localStorage.removeItem('edtekno_auth_status')
           localStorage.removeItem('edtekno_last_active_time')
+          clearNocSwrCache()
+          queryClient.clear()
           if (
             window.location.pathname !== '/login' &&
             !window.location.pathname.startsWith('/portal') &&
@@ -1082,7 +906,11 @@ export default function App() {
     window.location.pathname.startsWith('/mytekno') ||
     window.location.pathname.startsWith('/teknocust')
   ) {
-    return <PortalPelangganApp />
+    return (
+      <Suspense fallback={<RouteSkeletonFallback />}>
+        <PortalPelangganApp />
+      </Suspense>
+    )
   }
 
   // =========================================================================
@@ -1090,14 +918,16 @@ export default function App() {
   // =========================================================================
   if (!isAuthenticated) {
     return (
-      <LoginView
-        onLoginSuccess={(userData) => {
-          setIsAuthenticated(true)
-          if (userData) setCurrentUser(userData)
-          const targetTab = getTabFromPath(window.location.pathname)
-          handleTabChange(targetTab === 'login' ? 'beranda' : targetTab)
-        }}
-      />
+      <Suspense fallback={<RouteSkeletonFallback />}>
+        <LoginView
+          onLoginSuccess={(userData) => {
+            setIsAuthenticated(true)
+            if (userData) setCurrentUser(userData)
+            const targetTab = getTabFromPath(window.location.pathname)
+            handleTabChange(targetTab === 'login' ? 'beranda' : targetTab)
+          }}
+        />
+      </Suspense>
     )
   }
 
@@ -1117,19 +947,21 @@ export default function App() {
     return (
       <div className="min-h-screen bg-gradient-to-br from-[#ecfeff] via-[#f0f9ff] to-[#e0f2fe] flex flex-col justify-between p-4 sm:p-6 text-slate-900 font-sans">
         <div className="flex-1 flex items-center justify-center">
-          <ErrorView
-            errorCode={404}
-            title="Halaman Modul Tidak Ditemukan"
-            description={`Rute URL "${window.location.pathname}" tidak terdaftar di sistem TeknoGuard NOC. Silakan periksa kembali tautan yang Anda masukkan.`}
-            primaryActionLabel={isAuthenticated ? "Beranda" : "Halaman Login"}
-            onBackToHome={() => {
-              if (isAuthenticated) {
-                handleTabChange('beranda')
-              } else {
-                window.location.href = '/login'
-              }
-            }}
-          />
+          <Suspense fallback={<RouteSkeletonFallback />}>
+            <ErrorView
+              errorCode={404}
+              title="Halaman Modul Tidak Ditemukan"
+              description={`Rute URL "${window.location.pathname}" tidak terdaftar di sistem TeknoGuard NOC. Silakan periksa kembali tautan yang Anda masukkan.`}
+              primaryActionLabel={isAuthenticated ? "Beranda" : "Halaman Login"}
+              onBackToHome={() => {
+                if (isAuthenticated) {
+                  handleTabChange('beranda')
+                } else {
+                  window.location.href = '/login'
+                }
+              }}
+            />
+          </Suspense>
         </div>
         <div className="py-4 text-center text-[11px] text-slate-500 font-mono">
           &copy; 2026 TeknoGuard NOC &bull; Sistem Monitoring Redaman Jaringan Fiber Optik
@@ -1149,8 +981,8 @@ export default function App() {
         activeTab={activeTab}
         setActiveTab={handleTabChange}
         currentUser={currentUser}
-        unreadTickets={unreadTickets}
-        onLogout={() => setLogoutModalOpen(true)}
+        activeOffice={activeOffice}
+        onLogout={handleOpenLogoutModal}
         isCollapsed={sidebarCollapsed}
         setIsCollapsed={handleToggleSidebar}
       />
@@ -1161,29 +993,18 @@ export default function App() {
         {/* Top Header Bar */}
         <AppHeader
           activeTab={activeTab}
-          isNotificationOpen={isNotificationOpen}
-          setIsNotificationOpen={setIsNotificationOpen}
-          totalUnreadNotifications={totalUnreadNotifications}
-          notificationList={notificationList}
           activeOffice={activeOffice}
           currentUser={currentUser}
-          handleNotificationItemClick={handleNotificationItemClick}
-          handleDismissNotificationItem={handleDismissNotificationItem}
-          handleMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-          notificationLoading={notificationLoading}
+          onNotificationNavigate={handleNotificationNavigate}
           kantorList={kantorList}
           handleSwitchOffice={handleSwitchOffice}
-          headerMenuRef={headerMenuRef}
-          headerMenuOpen={headerMenuOpen}
-          setHeaderMenuOpen={setHeaderMenuOpen}
-          handleLogout={() => setLogoutModalOpen(true)}
-          isLiveScanning={isLiveScanning}
-          liveScanProgress={liveScanProgress}
+          handleLogout={handleOpenLogoutModal}
         />
 
         {/* Dynamic Page Content (Modular Architecture) */}
         <main className="p-4 sm:p-6 flex-1">
-          {activeTab === 'beranda' && (
+          <Suspense fallback={<RouteSkeletonFallback />}>
+            {activeTab === 'beranda' && (
             <DashboardView
               activeOffice={activeOffice}
               currentUser={currentUser}
@@ -1310,10 +1131,11 @@ export default function App() {
               activeOffice={activeOffice}
             />
           )}
+          </Suspense>
         </main>
 
         {/* 3. MOBILE BOTTOM DOCK (Modular Component) */}
-        <MobileNav activeTab={activeTab} setActiveTab={handleTabChange} unreadTickets={unreadTickets} />
+        <MobileNav activeTab={activeTab} setActiveTab={handleTabChange} activeOffice={activeOffice} />
       </div>
 
       {/* 4. MODAL POP-UP (Confirm Save) */}

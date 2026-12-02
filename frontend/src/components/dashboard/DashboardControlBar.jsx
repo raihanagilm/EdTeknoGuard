@@ -6,7 +6,7 @@ import { formatDuration } from './dashboardUtils'
  * DashboardControlBar — Mode: Operate (Architectural Clean Light Blue 60-30-10)
  * Kartu Bento Terpadu: Kontrol Status Pemantauan + Bar Progres + Bar Waktu + 6 Metrik Bersekat Rapat
  */
-export function DashboardControlBar({
+export const DashboardControlBar = React.memo(function DashboardControlBar({
   activeOffice,
   getOfficeDisplayName,
   engineStatus,
@@ -416,4 +416,4 @@ export function DashboardControlBar({
       </div>
     </div>
   )
-}
+})

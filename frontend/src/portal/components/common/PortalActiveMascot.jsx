@@ -2,25 +2,10 @@ import React, { useState, useEffect } from 'react';
 import '../../../styles/mascots/index.css';
 
 /**
- * Bundel seluruh SVG maskot secara sinkron via Vite agar tampil instan 0 ms tanpa menunggu fetch jaringan
+ * Cache in-memory & deduplikasi request SVG per maskot (diunduh lazy sesuai maskot aktif)
  */
-const BUNDLED_MASCOTS = Object.fromEntries(
-  Object.entries(
-    import.meta.glob('../../../../public/mascots/*.svg', {
-      query: '?raw',
-      import: 'default',
-      eager: true,
-    })
-  ).map(([filePath, svgText]) => {
-    const key = filePath.split('/').pop().replace(/\.svg$/i, '');
-    return [key, svgText];
-  })
-);
-
-/**
- * Cache in-memory untuk SVG (diisi awal dari BUNDLED_MASCOTS)
- */
-const svgCache = { ...BUNDLED_MASCOTS };
+const svgCache = {};
+const svgInFlight = {};
 
 /**
  * Daftar maskot rotasi berkala (bergantian setiap 3 menit / 180 detik)
@@ -122,13 +107,23 @@ export function PortalActiveMascot({ data, mascotKey: customMascotKey, className
     }
 
     let isMounted = true;
-    fetch(`/mascots/${mascotKey}.svg`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.text();
-      })
+    if (!svgInFlight[mascotKey]) {
+      svgInFlight[mascotKey] = fetch(`/mascots/${mascotKey}.svg`)
+        .then((res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.text();
+        })
+        .then((svgText) => {
+          svgCache[mascotKey] = svgText;
+          return svgText;
+        })
+        .finally(() => {
+          delete svgInFlight[mascotKey];
+        });
+    }
+
+    svgInFlight[mascotKey]
       .then((svgText) => {
-        svgCache[mascotKey] = svgText;
         if (isMounted) setSvgContent(svgText);
       })
       .catch((err) => {

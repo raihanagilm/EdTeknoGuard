@@ -22,7 +22,7 @@ import { Gauge, Play } from 'lucide-react';
 import { PortalDashboardService, PortalWifiService } from '../../services/portalApi';
 import { splitDataSizeFromGb } from '../../../utils/dataUnit';
 
-export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , hasUnreadNotifications}) {
+export const PortalDashboardTab = React.memo(function PortalDashboardTab({ data, onNavigate, onOpenNotifications , hasUnreadNotifications}) {
   const signal = data?.signal || {
     rx_power: null,
     status_koneksi: 'NORMAL',
@@ -491,4 +491,4 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
       />
     </div>
   );
-}
+});

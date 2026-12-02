@@ -16,11 +16,12 @@ import Chart from 'chart.js/auto'
 import { MonitoringService } from '../../services/api'
 import { TICK_DBM_LIST, transformDbm, inverseTransformDbm } from './dashboardUtils'
 
-export function DashboardChartSection({
+export const DashboardChartSection = React.memo(function DashboardChartSection({
   activeOffice,
   kpi,
   isScanning = false,
-  lastScanTime = '-'
+  lastScanTime = '-',
+  availableDates: propAvailableDates = null
 }) {
   const getLocalDateStr = (d = new Date()) => {
     const year = d.getFullYear()
@@ -40,7 +41,7 @@ export function DashboardChartSection({
   // State Grafik & Filter
   const [chartRange, setChartRange] = useState('today')
   const [selectedDate, setSelectedDate] = useState(todayStr)
-  const [availableDates, setAvailableDates] = useState([])
+  const [availableDates, setAvailableDates] = useState(() => (Array.isArray(propAvailableDates) ? propAvailableDates : []))
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const [calendarViewMonth, setCalendarViewMonth] = useState(() => new Date())
   const [chartStats, setChartStats] = useState({
@@ -82,8 +83,12 @@ export function DashboardChartSection({
     }
   }, [isCalendarOpen])
 
-  // Load available dates on office change
+  // Sinkronkan availableDates dari parent prop jika tersedia (mencegah fetch ganda)
   useEffect(() => {
+    if (Array.isArray(propAvailableDates)) {
+      setAvailableDates(propAvailableDates)
+      return
+    }
     const fetchDates = async () => {
       try {
         const res = await MonitoringService.getAvailableDates({ kantor: activeOffice })
@@ -95,7 +100,7 @@ export function DashboardChartSection({
       }
     }
     fetchDates()
-  }, [activeOffice])
+  }, [activeOffice, propAvailableDates])
 
   const formatDisplayDate = (dateStr) => {
     if (!dateStr) return 'Pilih Tanggal'
@@ -872,4 +877,4 @@ const toggleDataset = (idx) => {
       </div>
     </div>
   )
-}
+})

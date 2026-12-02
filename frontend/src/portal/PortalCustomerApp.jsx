@@ -1,17 +1,11 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import {
   PortalNavbar,
   PortalBottomNav
 } from './components/layout/PortalNavigation';
 import { PortalLoginView } from './components/auth/PortalAuthView';
 import { PortalResetPasswordView } from './components/auth/PortalResetPasswordView';
-import { PortalNotificationsPage } from './components/notifications/PortalNotificationsPage';
 import { PortalDashboardTab } from './components/dashboard/PortalDashboardTab';
-import { PortalTicketsTab } from './components/tickets/PortalTicketsTab';
-import { PortalWifiTab } from './components/wifi/PortalWifiTab';
-import { PortalQuotaTab } from './components/quota/PortalQuotaTab';
-import { PortalProfileTab } from './components/profile/PortalProfileTab';
-import { PortalPaymentTab } from './components/payment/PortalPaymentTab';
 import {
   PortalAuthService,
   PortalDashboardService,
@@ -21,14 +15,64 @@ import {
 } from './services/portalApi';
 import { PortalErrorView } from './components/common/PortalErrorView';
 import { PortalSemanticSkeleton } from './components/common/PortalSemanticSkeleton';
-import { PortalLegalPage } from './components/legal/PortalLegalPage';
 import { checkHasUnreadNotifications } from './utils/notificationUtils';
 import { showDesktopNotification, autoRequestDesktopNotificationPermission } from '../utils/webNotification';
 import { RefreshCw } from 'lucide-react';
+import { queryClient } from '../lib/queryClient';
+import { portalKeys, usePortalDashboardQuery } from './hooks/usePortalQueries';
+
+const lazyPortalNamed = (loader, exportName) =>
+  lazy(() => loader().then((m) => ({ default: m[exportName] })));
+
+const PortalNotificationsPage = lazyPortalNamed(() => import('./components/notifications/PortalNotificationsPage'), 'PortalNotificationsPage');
+const PortalTicketsTab = lazyPortalNamed(() => import('./components/tickets/PortalTicketsTab'), 'PortalTicketsTab');
+const PortalWifiTab = lazyPortalNamed(() => import('./components/wifi/PortalWifiTab'), 'PortalWifiTab');
+const PortalQuotaTab = lazyPortalNamed(() => import('./components/quota/PortalQuotaTab'), 'PortalQuotaTab');
+const PortalProfileTab = lazyPortalNamed(() => import('./components/profile/PortalProfileTab'), 'PortalProfileTab');
+const PortalPaymentTab = lazyPortalNamed(() => import('./components/payment/PortalPaymentTab'), 'PortalPaymentTab');
+const PortalLegalPage = lazyPortalNamed(() => import('./components/legal/PortalLegalPage'), 'PortalLegalPage');
+
+const PORTAL_SWR_KEY = 'mytekno_swr_session';
+const PORTAL_SWR_TTL_MS = 10 * 60 * 1000;
+
+const readPortalSwrSession = () => {
+  try {
+    const raw = sessionStorage.getItem(PORTAL_SWR_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.ts !== 'number' || (Date.now() - parsed.ts) > PORTAL_SWR_TTL_MS) {
+      return null;
+    }
+    if (!parsed.customer || !parsed.customer.id_pelanggan) return null;
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+};
+
+const writePortalSwrSession = (customerData, dashData) => {
+  try {
+    if (!customerData || !customerData.id_pelanggan) return;
+    sessionStorage.setItem(PORTAL_SWR_KEY, JSON.stringify({
+      ts: Date.now(),
+      customer: customerData,
+      dashboardData: dashData || null
+    }));
+  } catch (_) {}
+};
+
+const clearPortalSwrSession = () => {
+  try {
+    sessionStorage.removeItem(PORTAL_SWR_KEY);
+  } catch (_) {}
+};
 
 export function PortalCustomerApp() {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [viewState, setViewState] = useState('login'); // 'login' | 'reset' | 'app' | 'error'
+  const initialSwrRef = useRef(readPortalSwrSession());
+  const initialSwr = initialSwrRef.current;
+
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(initialSwr));
+  const [viewState, setViewState] = useState(() => (initialSwr ? 'app' : 'login')); // 'login' | 'reset' | 'app' | 'error'
   const getPortalTabFromPath = (path) => {
     const clean = path.replace(/^\/+|\/+$/g, '').toLowerCase();
     const parts = clean.split('/');
@@ -56,9 +100,9 @@ export function PortalCustomerApp() {
   };
 
   const [activeTab, setActiveTab] = useState(() => getPortalTabFromPath(window.location.pathname)); // 'beranda' | 'kendala' | 'wifi' | 'kuota' | 'profil' | '404_not_found'
-  const [customer, setCustomer] = useState(null);
-  const [dashboardData, setDashboardData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [customer, setCustomer] = useState(() => initialSwr?.customer || null);
+  const [dashboardData, setDashboardData] = useState(() => initialSwr?.dashboardData || null);
+  const [loading, setLoading] = useState(() => !initialSwr);
   const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const [paymentSubTab, setPaymentSubTab] = useState('tagihan');
   const isFetchingDashboardRef = useRef(false);
@@ -128,8 +172,10 @@ export function PortalCustomerApp() {
     };
   }, []);
 
-  const fetchSession = async () => {
-    setLoading(true);
+  const fetchSession = async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     try {
       const [meOutcome, dashOutcome] = await Promise.allSettled([
         PortalAuthService.me(),
@@ -140,10 +186,13 @@ export function PortalCustomerApp() {
 
       if (res?.ok && res.data?.authenticated && res.data.customer) {
         let mergedCustomer = res.data.customer;
+        let nextDash = null;
         if (dashRes?.ok && dashRes.data?.ok) {
-          setDashboardData(dashRes.data);
-          if (dashRes.data.customer) {
-            mergedCustomer = { ...mergedCustomer, ...dashRes.data.customer };
+          nextDash = dashRes.data;
+          setDashboardData(nextDash);
+          queryClient.setQueryData(portalKeys.dashboard(), nextDash);
+          if (nextDash.customer) {
+            mergedCustomer = { ...mergedCustomer, ...nextDash.customer };
           }
         } else {
           fetchDashboard();
@@ -151,6 +200,7 @@ export function PortalCustomerApp() {
         setIsAuthenticated(true);
         setCustomer(mergedCustomer);
         setViewState('app');
+        writePortalSwrSession(mergedCustomer, nextDash || latestContextRef.current.dashboardData);
 
         // Sinkronisasi Token FCM dari Android Bridge ke Database Pelanggan
         syncFcmToken(mergedCustomer);
@@ -158,12 +208,15 @@ export function PortalCustomerApp() {
         // Kunci Titik Lokasi Rumah (GPS) otomatis jika belum terkunci dan terhubung ke WiFi rumah
         syncGpsLocation(mergedCustomer);
       } else {
+        clearPortalSwrSession();
         setIsAuthenticated(false);
         setViewState('login');
       }
     } catch (e) {
-      setIsAuthenticated(false);
-      setViewState('login');
+      if (!silent) {
+        setIsAuthenticated(false);
+        setViewState('login');
+      }
     } finally {
       setLoading(false);
     }
@@ -254,18 +307,30 @@ export function PortalCustomerApp() {
     }
   };
 
+  const portalDashboardQuery = usePortalDashboardQuery({
+    enabled: isAuthenticated && viewState === 'app',
+    initialData: initialSwr?.dashboardData || undefined,
+  });
+
+  useEffect(() => {
+    const nextDash = portalDashboardQuery.data;
+    if (!nextDash || !nextDash.ok) return;
+    setDashboardData(nextDash);
+    if (nextDash.customer) {
+      setCustomer((prev) => {
+        const merged = { ...(prev || {}), ...nextDash.customer };
+        writePortalSwrSession(merged, nextDash);
+        return merged;
+      });
+      syncGpsLocation(nextDash.customer);
+    }
+  }, [portalDashboardQuery.data]);
+
   const fetchDashboard = async () => {
     if (isFetchingDashboardRef.current) return;
     isFetchingDashboardRef.current = true;
     try {
-      const res = await PortalDashboardService.getDashboard();
-      if (res.ok && res.data?.ok) {
-        setDashboardData(res.data);
-        if (res.data.customer) {
-          setCustomer((prev) => ({ ...(prev || {}), ...res.data.customer }));
-          syncGpsLocation(res.data.customer);
-        }
-      }
+      await portalDashboardQuery.refetch();
     } catch (e) {
       console.error(e);
     } finally {
@@ -413,7 +478,10 @@ export function PortalCustomerApp() {
 
   useEffect(() => {
     if (isAuthenticated && customer?.id_pelanggan) {
-      refreshUnreadStatus();
+      const timer = setTimeout(() => {
+        refreshUnreadStatus();
+      }, 400);
+      return () => clearTimeout(timer);
     }
   }, [isAuthenticated, customer?.id_pelanggan]);
 
@@ -429,40 +497,8 @@ export function PortalCustomerApp() {
   }, []);
 
   useEffect(() => {
-    fetchSession();
+    fetchSession(Boolean(initialSwrRef.current));
   }, []);
-
-  // Polling data terbaru dari database setiap 60 detik saat tab aktif (pause saat background)
-  useEffect(() => {
-    if (!isAuthenticated || viewState !== 'app') return;
-
-    let lastFetchAt = Date.now();
-    const interval = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      lastFetchAt = Date.now();
-      fetchDashboard();
-    }, 60000);
-
-    const handleVisibilityChange = () => {
-      if (typeof document !== 'undefined' && !document.hidden) {
-        if (Date.now() - lastFetchAt >= 30000) {
-          lastFetchAt = Date.now();
-          fetchDashboard();
-        }
-      }
-    };
-
-    if (typeof document !== 'undefined') {
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-    }
-
-    return () => {
-      clearInterval(interval);
-      if (typeof document !== 'undefined') {
-        document.removeEventListener('visibilitychange', handleVisibilityChange);
-      }
-    };
-  }, [isAuthenticated, viewState]);
 
   const handleLoginSuccess = (custData) => {
     setIsAuthenticated(true);
@@ -483,6 +519,8 @@ export function PortalCustomerApp() {
     }
 
     // Optimistic UI: langsung keluar ke layar login pada klik pertama tanpa menunggu jaringan
+    clearPortalSwrSession();
+    queryClient.clear();
     try {
       Object.keys(sessionStorage).forEach((k) => {
         if (k.startsWith('mytekno_synced_fcm_token')) {
@@ -514,18 +552,20 @@ export function PortalCustomerApp() {
 
   if (['kebijakan-privasi', 'privasi', 'privacy-policy', 'syarat-ketentuan', 'terms'].includes(activeTab)) {
     return (
-      <PortalLegalPage
-        initialTab={activeTab}
-        onBack={() => {
-          if (isAuthenticated) {
-            switchTab('profil');
-          } else {
-            setViewState('login');
-            window.history.pushState({}, '', '/portal');
-            setActiveTab('beranda');
-          }
-        }}
-      />
+      <Suspense fallback={<div className="min-h-[100dvh] bg-[#f3f4f6] flex items-center justify-center"><PortalSemanticSkeleton tab="app" /></div>}>
+        <PortalLegalPage
+          initialTab={activeTab}
+          onBack={() => {
+            if (isAuthenticated) {
+              switchTab('profil');
+            } else {
+              setViewState('login');
+              window.history.pushState({}, '', '/portal');
+              setActiveTab('beranda');
+            }
+          }}
+        />
+      </Suspense>
     );
   }
 
@@ -568,7 +608,8 @@ export function PortalCustomerApp() {
       <div className="w-full max-w-[440px] mx-auto h-[100dvh] sm:h-[92dvh] bg-[#F1F5F9] relative flex flex-col sm:rounded-2xl sm:shadow-lg sm:shadow-slate-900/5 sm:border sm:border-slate-300/70 overflow-hidden overscroll-none">
         {/* Area Konten Utama Mandiri Seluruh Tab */}
         <div className="flex-1 flex flex-col min-h-0 relative overflow-hidden">
-          {activeTab === 'beranda' && (
+          <Suspense fallback={<PortalSemanticSkeleton tab={activeTab} />}>
+            {activeTab === 'beranda' && (
             <PortalDashboardTab
               data={dashboardData}
               hasUnreadNotifications={hasUnreadNotifications}
@@ -633,6 +674,7 @@ export function PortalCustomerApp() {
               }}
             />
           )}
+          </Suspense>
         </div>
 
         

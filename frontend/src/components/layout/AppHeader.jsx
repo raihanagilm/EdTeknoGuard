@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState, useEffect, useRef, useCallback } from 'react'
 import {
   Bell,
   Building2,
@@ -7,28 +7,195 @@ import {
   RefreshCw
 } from 'lucide-react'
 import { NotificationsView } from '../notifications/NotificationsView'
+import { queryClient } from '../../lib/queryClient'
+import {
+  monitoringKeys,
+  useNotificationsPollQuery,
+  useMonitoringStatusQuery
+} from '../../hooks/useMonitoringQueries'
+import { showDesktopNotification } from '../../utils/webNotification'
 
-export function AppHeader({
+const EMPTY_NOTIFS = []
+
+export const AppHeader = React.memo(function AppHeader({
   activeTab,
-  isNotificationOpen,
-  setIsNotificationOpen,
-  totalUnreadNotifications,
-  notificationList,
   activeOffice,
   currentUser,
-  handleNotificationItemClick,
-  handleDismissNotificationItem,
-  handleMarkAllNotificationsRead,
-  notificationLoading,
+  onNotificationNavigate,
   kantorList,
   handleSwitchOffice,
-  headerMenuRef,
-  headerMenuOpen,
-  setHeaderMenuOpen,
-  handleLogout,
-  isLiveScanning = false,
-  liveScanProgress = 0
+  handleLogout
 }) {
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false)
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false)
+  const headerMenuRef = useRef(null)
+
+  const { data: notifData, isLoading: notificationLoading } = useNotificationsPollQuery(activeOffice, { enabled: true })
+  const { data: statusData } = useMonitoringStatusQuery(activeOffice, { enabled: true })
+
+  const notificationList = notifData?.notifications ?? EMPTY_NOTIFS
+  const totalUnreadNotifications = notifData?.totalUnread ?? 0
+  const isLiveScanning = Boolean(statusData?.is_scanning)
+  const liveScanProgress = statusData?.scan_progress?.percent || 0
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (headerMenuRef.current && !headerMenuRef.current.contains(event.target)) {
+        setHeaderMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
+  const isEmergencyNotif = (item) =>
+    item.level === 'critical' ||
+    item.level === 'los' ||
+    item.is_critical ||
+    item.status_koneksi === 'LOS' ||
+    item.status_koneksi === 'CRITICAL' ||
+    item.id?.startsWith('batch_los') ||
+    item.id?.startsWith('batch_critical')
+
+  const removeNotifFromCache = useCallback((item) => {
+    queryClient.setQueryData(monitoringKeys.notifications(activeOffice), (prev) => {
+      if (!prev) return prev
+      const nextList = (prev.notifications || []).filter((n) => n.id !== item.id)
+      const isTicket = item.type === 'ticket' || item.target_tab === 'tiket'
+      return {
+        notifications: nextList,
+        totalUnread: Math.max(0, (prev.totalUnread || 0) - 1),
+        unreadTickets: isTicket ? Math.max(0, (prev.unreadTickets || 0) - 1) : (prev.unreadTickets || 0)
+      }
+    })
+  }, [activeOffice])
+
+  const handleNotificationItemClick = useCallback(async (item) => {
+    setIsNotificationOpen(false)
+    const targetKantor = (item.target_kantor || item.kantor || '').trim().toLowerCase()
+
+    if (!isEmergencyNotif(item)) {
+      try {
+        await fetch('/api/notifications/read', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: item.type,
+            reference_id: item.reference_id || item.id,
+            kantor: targetKantor || activeOffice
+          })
+        })
+        removeNotifFromCache(item)
+      } catch (e) {
+        console.warn('Failed to mark notification read:', e)
+      }
+    }
+
+    if (typeof onNotificationNavigate === 'function') {
+      onNotificationNavigate(item)
+    }
+  }, [activeOffice, onNotificationNavigate, removeNotifFromCache])
+
+  const handleDismissNotificationItem = useCallback(async (item) => {
+    if (isEmergencyNotif(item)) return
+    try {
+      await fetch('/api/notifications/read', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: item.type,
+          reference_id: item.reference_id || item.id,
+          kantor: item.kantor || activeOffice
+        })
+      })
+      removeNotifFromCache(item)
+    } catch (e) {
+      console.warn('Failed to dismiss notification item:', e)
+    }
+  }, [activeOffice, removeNotifFromCache])
+
+  const handleMarkAllNotificationsRead = useCallback(async () => {
+    try {
+      if (notificationList.length === 0) return
+      await fetch('/api/notifications/read-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: notificationList.map((n) => ({
+            type: n.type,
+            reference_id: n.reference_id || n.id,
+            kantor: n.kantor || activeOffice
+          }))
+        })
+      })
+      queryClient.setQueryData(monitoringKeys.notifications(activeOffice), {
+        notifications: [],
+        totalUnread: 0,
+        unreadTickets: 0
+      })
+    } catch (e) {
+      console.warn('Failed to mark all notifications read:', e)
+    }
+  }, [activeOffice, notificationList])
+
+  // Web Notifications API (Desktop Chrome/Edge) dengan matriks hak akses Role & Kantor
+  useEffect(() => {
+    if (!Array.isArray(notificationList) || notificationList.length === 0) return
+    try {
+      const alertedKey = 'edtekno_alerted_desktop_notifs'
+      let alertedSet = new Set()
+      try {
+        const saved = sessionStorage.getItem(alertedKey)
+        if (saved) alertedSet = new Set(JSON.parse(saved))
+      } catch (_) {}
+
+      const userRole = (currentUser?.role || 'teknisi').toLowerCase()
+      const userAllowed = Array.isArray(currentUser?.allowed_kantor)
+        ? currentUser.allowed_kantor.map((k) => String(k).toLowerCase())
+        : []
+      const isSuperAdmin = userRole === 'super admin' || currentUser?.username === 'admin'
+
+      notificationList.forEach((item) => {
+        const itemKantor = (item.kantor || '').toLowerCase()
+        if (!isSuperAdmin && itemKantor && itemKantor !== 'all' && userAllowed.length > 0) {
+          if (!userAllowed.includes(itemKantor)) {
+            return
+          }
+        }
+
+        const isCriticalOptik = item.is_critical || item.level === 'los' || item.level === 'critical'
+        const isTicket = item.type === 'ticket' || item.target_tab === 'tiket'
+        const isCredential = item.level === 'invalid' || item.target_status === 'INVALID' || item.type === 'invalid_cred'
+        const isBilling = item.type === 'billing' || item.target_tab === 'pembayaran'
+        const isSystem = item.type === 'system' || item.type === 'config_missing'
+
+        let shouldShowDesktop = false
+        if (isSuperAdmin) {
+          shouldShowDesktop = isCriticalOptik || isTicket || isCredential || isBilling || isSystem
+        } else if (userRole === 'admin') {
+          shouldShowDesktop = isTicket || isCredential || isBilling
+        } else if (userRole === 'teknisi') {
+          shouldShowDesktop = isTicket || isCriticalOptik
+        }
+
+        if (shouldShowDesktop && item.id && !alertedSet.has(item.id)) {
+          alertedSet.add(item.id)
+          showDesktopNotification(item.title, {
+            body: item.message,
+            tag: item.id,
+            icon: '/tekno-indo-logo.png',
+            onClick: () => {
+              handleNotificationItemClick(item)
+            }
+          })
+        }
+      })
+
+      sessionStorage.setItem(alertedKey, JSON.stringify(Array.from(alertedSet)))
+    } catch (notifErr) {
+      console.warn('[DesktopNotif] Error triggering desktop notification:', notifErr)
+    }
+  }, [notificationList, currentUser?.role, currentUser?.username, currentUser?.allowed_kantor, handleNotificationItemClick])
   const tabTitles = {
     beranda: 'Beranda Pemantauan',
     riwayat: 'Riwayat Redaman',
@@ -187,5 +354,5 @@ export function AppHeader({
       </div>
     </header>
   )
-}
+})
 

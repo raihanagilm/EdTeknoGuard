@@ -39,7 +39,7 @@ function RouterGuiLink({ ip, targetName = 'Router', isMobile = false }) {
   )
 }
 
-export function CustomersTable({
+export const CustomersTable = React.memo(function CustomersTable({
   customers = [],
   loading = false,
   page = 1,
@@ -895,4 +895,4 @@ export function CustomersTable({
       </table>
     </DataTableContainer>
   )
-}
+})

@@ -13,7 +13,7 @@ import {
 import { DesktopTableSkeleton, MobileCardStackSkeleton } from '../common/DeviceAdaptiveSkeleton'
 import { DataTableContainer, BillingModeLabel } from '../common/CommonUI'
 
-export function BillingTable({
+export const BillingTable = React.memo(function BillingTable({
   data = [],
   loading = false,
   selectedIds = [],
@@ -415,4 +415,4 @@ export function BillingTable({
       </div>
     </DataTableContainer>
   )
-}
+})

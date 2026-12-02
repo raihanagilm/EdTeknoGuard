@@ -12,16 +12,20 @@ import {
   LogOut,
   ChevronLeft
 } from 'lucide-react'
+import { useUnreadTicketsCount } from '../../hooks/useMonitoringQueries'
 
-export function Sidebar({
+export const Sidebar = React.memo(function Sidebar({
   activeTab,
   setActiveTab,
   onLogout,
   currentUser = { role: 'super admin', nama_lengkap: 'Admin NOC', username: 'admin' },
-  unreadTickets = 0,
+  activeOffice = 'all',
+  unreadTickets: unreadTicketsProp,
   isCollapsed = false,
   setIsCollapsed = () => {}
 }) {
+  const queriedUnreadTickets = useUnreadTicketsCount(activeOffice, { enabled: unreadTicketsProp === undefined })
+  const unreadTickets = unreadTicketsProp !== undefined ? unreadTicketsProp : queriedUnreadTickets
   const isSuperAdmin = currentUser?.role === 'super admin';
   const isTeknisi = currentUser?.role === 'teknisi';
 
@@ -240,9 +244,16 @@ export function Sidebar({
       </div>
     </aside>
   );
-}
+});
 
-export function MobileNav({ activeTab, setActiveTab, unreadTickets = 0 }) {
+export const MobileNav = React.memo(function MobileNav({
+  activeTab,
+  setActiveTab,
+  activeOffice = 'all',
+  unreadTickets: unreadTicketsProp
+}) {
+  const queriedUnreadTickets = useUnreadTicketsCount(activeOffice, { enabled: unreadTicketsProp === undefined })
+  const unreadTickets = unreadTicketsProp !== undefined ? unreadTicketsProp : queriedUnreadTickets
   return (
     <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-[#CCDDF0] z-50 h-16 flex items-center px-1 shadow-md">
       <div className="grid grid-cols-5 w-full items-center text-xs">
@@ -295,4 +306,4 @@ export function MobileNav({ activeTab, setActiveTab, unreadTickets = 0 }) {
       </div>
     </nav>
   );
-}
+});
