@@ -82,7 +82,11 @@ export function PortalPaymentTab({
 
   const muatTagihan = useCallback(async (diam = false) => {
     if (!diam) setMemuatTagihan(true);
-    const res = await PortalPembayaranService.getTagihan();
+    let res = await PortalPembayaranService.getTagihan();
+    if (!res.ok && !res.data?.va_state && res.status !== 401 && res.status !== 429) {
+      await new Promise((r) => setTimeout(r, 800));
+      res = await PortalPembayaranService.getTagihan();
+    }
     if (res.status === 401) {
       setMemuatTagihan(false);
       return;
@@ -94,7 +98,7 @@ export function PortalPaymentTab({
       }
     } else if (!res.ok && !res.data?.va_state) {
       if (!_cachedTagihanData) {
-        setGalatTagihan(res.data?.message || 'Gagal membaca tagihan.');
+        setGalatTagihan(res.data?.message || res.error || 'Gagal membaca tagihan.');
       }
     } else {
       setGalatTagihan(null);

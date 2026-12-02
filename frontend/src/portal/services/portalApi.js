@@ -219,14 +219,17 @@ export class PortalProfilService {
 }
 
 export class PortalPembayaranService {
-  /** Halaman Tagihan: daftar belum lunas, kartu bayar, dan kanal bank. Dibaca live. */
+  /** Halaman Tagihan: daftar belum lunas, kartu bayar, dan kanal bank (timeout 20s untuk cold fetch Network Bill). */
   static async getTagihan() {
-    return new PortalApiService().get('/pembayaran');
+    return new PortalApiService().request('/pembayaran', { method: 'GET', timeoutMs: 20000 });
   }
 
   /** Riwayat tagihan yang sudah lunas, termasuk pembayaran tunai ke petugas. */
   static async getRiwayat(limit = 24) {
-    return new PortalApiService().get('/pembayaran/riwayat', { limit });
+    return new PortalApiService().request(`/pembayaran/riwayat?limit=${encodeURIComponent(limit)}`, {
+      method: 'GET',
+      timeoutMs: 20000
+    });
   }
 
   /**

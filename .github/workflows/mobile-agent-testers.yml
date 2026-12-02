@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       package_name:
-        description: 'Android Target Package Name (e.g. com.edtekno.guard)'
+        description: 'Android Target Package Name (e.g. net.teknoindo.guardmobile)'
         required: true
-        default: 'com.edtekno.guard'
+        default: 'net.teknoindo.guardmobile'
       apk_path:
         description: 'Path or URL to APK (optional if already bundled/installed)'
         required: false

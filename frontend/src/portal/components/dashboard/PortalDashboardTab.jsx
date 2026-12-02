@@ -416,20 +416,33 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
               />
 
               {/* Info Tagihan */}
-              <div className="min-w-0 pr-3">
-                <h3 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate">
-                  Tagihan Iuran
-                </h3>
-                <p className="text-[0.6875rem] sm:text-xs font-medium text-blue-100 mt-0.5 truncate">
-                  {customer.status_pembayaran === 'BELUM_BAYAR' || customer.status_tagihan === 'MENUNGGAK'
-                    ? 'Belum Dibayar'
-                    : 'Sudah Lunas'}
-                </p>
+              {(() => {
+                const totalTagihanNum = Number(customer.total_tagihan || 0);
+                const isUnpaid =
+                  ['BELUM_BAYAR', 'OVERDUE', 'ISOLIR', 'MENUNGGAK'].includes(
+                    String(customer.status_pembayaran || '').toUpperCase()
+                  ) ||
+                  customer.status_tagihan === 'MENUNGGAK' ||
+                  totalTagihanNum > 0;
+                const displayNominal =
+                  isUnpaid && totalTagihanNum > 0
+                    ? totalTagihanNum
+                    : Number(customer.harga_paket || 150000);
+                return (
+                  <div className="min-w-0 pr-3">
+                    <h3 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate">
+                      Tagihan Iuran
+                    </h3>
+                    <p className="text-[0.6875rem] sm:text-xs font-medium text-blue-100 mt-0.5 truncate">
+                      {isUnpaid ? 'Belum Dibayar' : 'Sudah Lunas'}
+                    </p>
 
-                <div className="font-mono text-[clamp(1rem,4.5vw,1.25rem)] font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate">
-                  Rp {Number(customer.harga_paket || 150000).toLocaleString('id-ID')}
-                </div>
-              </div>
+                    <div className="font-mono text-[clamp(1rem,4.5vw,1.25rem)] font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate">
+                      Rp {displayNominal.toLocaleString('id-ID')}
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Tombol Aksi: Detail Tagihan */}
               <button

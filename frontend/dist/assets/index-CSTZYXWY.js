@@ -43052,13 +43052,19 @@ var PortalProfilService = class {
 	}
 };
 var PortalPembayaranService = class {
-	/** Halaman Tagihan: daftar belum lunas, kartu bayar, dan kanal bank. Dibaca live. */
+	/** Halaman Tagihan: daftar belum lunas, kartu bayar, dan kanal bank (timeout 20s untuk cold fetch Network Bill). */
 	static async getTagihan() {
-		return new PortalApiService().get("/pembayaran");
+		return new PortalApiService().request("/pembayaran", {
+			method: "GET",
+			timeoutMs: 2e4
+		});
 	}
 	/** Riwayat tagihan yang sudah lunas, termasuk pembayaran tunai ke petugas. */
 	static async getRiwayat(limit = 24) {
-		return new PortalApiService().get("/pembayaran/riwayat", { limit });
+		return new PortalApiService().request(`/pembayaran/riwayat?limit=${encodeURIComponent(limit)}`, {
+			method: "GET",
+			timeoutMs: 2e4
+		});
 	}
 	/**
 	* Satu kali pemeriksaan sesudah pelanggan menekan "Saya sudah bayar".
@@ -46692,23 +46698,33 @@ function PortalDashboardTab({ data, onNavigate, onOpenNotifications, hasUnreadNo
 										className: "absolute top-0 right-0 w-6 h-6 bg-blue-800 rounded-bl-lg pointer-events-none",
 										style: { clipPath: "polygon(0 0, 0 100%, 100% 100%)" }
 									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "min-w-0 pr-3",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
-												className: "text-xs sm:text-sm font-bold text-white tracking-tight truncate",
-												children: "Tagihan Iuran"
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-												className: "text-[0.6875rem] sm:text-xs font-medium text-blue-100 mt-0.5 truncate",
-												children: customer.status_pembayaran === "BELUM_BAYAR" || customer.status_tagihan === "MENUNGGAK" ? "Belum Dibayar" : "Sudah Lunas"
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "font-mono text-[clamp(1rem,4.5vw,1.25rem)] font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate",
-												children: ["Rp ", Number(customer.harga_paket || 15e4).toLocaleString("id-ID")]
-											})
-										]
-									}),
+									(() => {
+										const totalTagihanNum = Number(customer.total_tagihan || 0);
+										const isUnpaid = [
+											"BELUM_BAYAR",
+											"OVERDUE",
+											"ISOLIR",
+											"MENUNGGAK"
+										].includes(String(customer.status_pembayaran || "").toUpperCase()) || customer.status_tagihan === "MENUNGGAK" || totalTagihanNum > 0;
+										const displayNominal = isUnpaid && totalTagihanNum > 0 ? totalTagihanNum : Number(customer.harga_paket || 15e4);
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0 pr-3",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+													className: "text-xs sm:text-sm font-bold text-white tracking-tight truncate",
+													children: "Tagihan Iuran"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-[0.6875rem] sm:text-xs font-medium text-blue-100 mt-0.5 truncate",
+													children: isUnpaid ? "Belum Dibayar" : "Sudah Lunas"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "font-mono text-[clamp(1rem,4.5vw,1.25rem)] font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate",
+													children: ["Rp ", displayNominal.toLocaleString("id-ID")]
+												})
+											]
+										});
+									})(),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 										type: "button",
 										onClick: () => onNavigate("pembayaran"),
@@ -49222,7 +49238,11 @@ function PortalPaymentTab({ customer, dashboardData, onBack, onOpenNotifications
 	const [kanalTerbuka, setKanalTerbuka] = (0, import_react.useState)(() => _cachedKanalTerbuka);
 	const muatTagihan = (0, import_react.useCallback)(async (diam = false) => {
 		if (!diam) setMemuatTagihan(true);
-		const res = await PortalPembayaranService.getTagihan();
+		let res = await PortalPembayaranService.getTagihan();
+		if (!res.ok && !res.data?.va_state && res.status !== 401 && res.status !== 429) {
+			await new Promise((r) => setTimeout(r, 800));
+			res = await PortalPembayaranService.getTagihan();
+		}
 		if (res.status === 401) {
 			setMemuatTagihan(false);
 			return;
@@ -49230,7 +49250,7 @@ function PortalPaymentTab({ customer, dashboardData, onBack, onOpenNotifications
 		if (res.status === 429) {
 			if (!_cachedTagihanData) setGalatTagihan(res.data?.message || "Server tagihan sedang padat. Coba beberapa saat lagi.");
 		} else if (!res.ok && !res.data?.va_state) {
-			if (!_cachedTagihanData) setGalatTagihan(res.data?.message || "Gagal membaca tagihan.");
+			if (!_cachedTagihanData) setGalatTagihan(res.data?.message || res.error || "Gagal membaca tagihan.");
 		} else {
 			setGalatTagihan(null);
 			setTagihan(res.data);
