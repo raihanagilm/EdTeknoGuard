@@ -1,5 +1,6 @@
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -79,3 +80,57 @@ class TestPortalFcmTokenBinding(unittest.TestCase):
             self.db.expire_all()
             kantoran = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010001").first()
             self.assertIsNone(kantoran.fcm_token)
+
+    def test_clear_fcm_token_skips_update_when_no_match(self):
+        with patch("app.portal.services.customer_service.get_all_kantor_codes", return_value=[]):
+            with patch.object(self.db, "commit", wraps=self.db.commit) as spy_commit:
+                PortalCustomerService._clear_fcm_token_from_other_customers(
+                    token="nonexistent_fcm_token_999",
+                    exclude_cust_id="cust202601010002",
+                    db=self.db,
+                )
+                self.assertEqual(spy_commit.call_count, 0)
+
+        self.db.expire_all()
+        kantoran = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010001").first()
+        self.assertEqual(kantoran.fcm_token, "device_fcm_token_123456789012345")
+
+    def test_clear_fcm_token_clears_only_other_customer_and_commits(self):
+        self.meity.fcm_token = "device_fcm_token_123456789012345"
+        self.db.commit()
+
+        with patch("app.portal.services.customer_service.get_all_kantor_codes", return_value=[]):
+            with patch.object(self.db, "commit", wraps=self.db.commit) as spy_commit:
+                PortalCustomerService._clear_fcm_token_from_other_customers(
+                    token="device_fcm_token_123456789012345",
+                    exclude_cust_id="cust202601010002",
+                    db=self.db,
+                )
+                self.assertEqual(spy_commit.call_count, 1)
+
+        self.db.expire_all()
+        kantoran = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010001").first()
+        meity = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010002").first()
+        self.assertIsNone(kantoran.fcm_token)
+        self.assertEqual(meity.fcm_token, "device_fcm_token_123456789012345")
+
+    def test_clear_fcm_token_skips_same_tenant_session(self):
+        primary_session = MagicMock()
+        primary_session.query.return_value.filter.return_value.limit.return_value.scalar.return_value = None
+        primary_session.get_bind.return_value = SimpleNamespace(
+            url=SimpleNamespace(database="edtekno_tengaran")
+        )
+
+        other_tenant_session = MagicMock()
+        other_tenant_session.query.return_value.filter.return_value.limit.return_value.scalar.return_value = None
+
+        with patch("app.portal.services.customer_service.get_all_kantor_codes", return_value=["tengaran", "slawi"]), \
+             patch("app.portal.services.customer_service.TenantDatabaseManager.get_tenant_session", return_value=other_tenant_session) as mock_get_sess:
+            PortalCustomerService._clear_fcm_token_from_other_customers(
+                token="nonexistent_token",
+                exclude_cust_id="cust202601010002",
+                db=primary_session,
+            )
+
+        mock_get_sess.assert_called_once_with("slawi")
+        other_tenant_session.close.assert_called_once()

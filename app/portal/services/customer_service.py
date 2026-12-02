@@ -11,7 +11,7 @@ import time
 from typing import Optional, List, Tuple, Dict, Any
 from sqlalchemy.orm import Session
 from app.db.models import Pelanggan, SystemSetting, LogPerformaONT
-from app.core.tenant_database import TenantDatabaseManager
+from app.core.tenant_database import TenantDatabaseManager, sanitize_db_name
 from app.core.security import get_all_kantor_codes
 
 logger = logging.getLogger("portal_customer_service")
@@ -201,12 +201,24 @@ class PortalCustomerService:
             return
 
         def _clear_in_session(session: Session) -> None:
-            query = session.query(Pelanggan).filter(Pelanggan.fcm_token == token)
-            if exclude_cust_id:
-                query = query.filter(Pelanggan.id_pelanggan != exclude_cust_id)
-            updated = query.update({"fcm_token": None}, synchronize_session=False)
-            if updated:
+            try:
+                base_filters = [Pelanggan.fcm_token == token]
+                if exclude_cust_id:
+                    base_filters.append(Pelanggan.id_pelanggan != exclude_cust_id)
+
+                # SELECT tanpa kunci dulu agar tidak menahan row lock saat token tidak ada
+                exists_id = session.query(Pelanggan.id_pelanggan).filter(*base_filters).limit(1).scalar()
+                if exists_id is None:
+                    return
+
+                session.query(Pelanggan).filter(*base_filters).update(
+                    {"fcm_token": None},
+                    synchronize_session=False
+                )
                 session.commit()
+            except Exception:
+                session.rollback()
+                raise
 
         if db is not None:
             try:
@@ -214,13 +226,22 @@ class PortalCustomerService:
             except Exception as e:
                 logger.warning(f"FCM: Gagal membersihkan token duplikat di DB utama: {e}")
 
+        db_name_of_session = None
+        if db is not None:
+            try:
+                db_name_of_session = db.get_bind().url.database
+            except Exception:
+                db_name_of_session = None
+
         for k_code in get_all_kantor_codes():
+            if db_name_of_session and sanitize_db_name(k_code) == db_name_of_session:
+                continue
             k_db = None
             try:
                 k_db = TenantDatabaseManager.get_tenant_session(k_code)
                 _clear_in_session(k_db)
             except Exception as e:
-                logger.debug(f"FCM: Gagal membersihkan token duplikat di tenant {k_code}: {e}")
+                logger.warning(f"FCM: Gagal membersihkan token duplikat di tenant {k_code}: {e}")
             finally:
                 if k_db is not None:
                     k_db.close()
