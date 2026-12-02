@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   Phone,
   Lock,
@@ -165,27 +165,52 @@ export function PortalLoginView({ onLoginSuccess, onGoToReset }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [legalModal, setLegalModal] = useState({ open: false, tab: 'privasi' });
+  const submittingRef = useRef(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setLoading(true);
     setError('');
+
+    const notifyNativeLogin = () => {
+      if (window.AndroidBridge && typeof window.AndroidBridge.notifyLoginSuccess === 'function') {
+        try {
+          window.AndroidBridge.notifyLoginSuccess();
+        } catch (_) {}
+      }
+    };
 
     try {
       const res = await PortalAuthService.login(identifier, password, rememberMe);
       if (res.ok && res.data?.ok) {
-        if (window.AndroidBridge && typeof window.AndroidBridge.notifyLoginSuccess === 'function') {
-          try {
-            window.AndroidBridge.notifyLoginSuccess();
-          } catch (_) {}
-        }
+        notifyNativeLogin();
         onLoginSuccess(res.data.customer);
-      } else {
+      } else if (res.isTimeout || res.status === 408 || res.status >= 500 || !res.data) {
+        // Cek apakah cookie sesi sebenarnya sudah masuk meski respons login terputus/timeout
+        const meRes = await PortalAuthService.me().catch(() => null);
+        if (meRes?.ok && meRes.data?.authenticated && meRes.data?.customer) {
+          notifyNativeLogin();
+          onLoginSuccess(meRes.data.customer);
+        } else {
+          setError(res.error || 'Koneksi ke server sedang sibuk. Silakan coba lagi.');
+        }
+      } else if (res.status === 401 || res.status === 423 || res.status === 429 || res.data?.message || res.data?.detail) {
         setError(res.data?.message || res.data?.detail || 'Nomor WhatsApp atau Kata Sandi salah!');
+      } else {
+        setError('Koneksi ke server sedang sibuk. Silakan coba lagi.');
       }
     } catch {
-      setError('Gagal menghubungi server TeknoIndonet.');
+      const meRes = await PortalAuthService.me().catch(() => null);
+      if (meRes?.ok && meRes.data?.authenticated && meRes.data?.customer) {
+        notifyNativeLogin();
+        onLoginSuccess(meRes.data.customer);
+      } else {
+        setError('Gagal menghubungi server TeknoIndonet.');
+      }
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Request, Depends
+from fastapi import APIRouter, Request, Depends, BackgroundTasks
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -85,8 +85,40 @@ def portal_auth_me(request: Request, db: Session = Depends(get_portal_db)):
     }
 
 
+def _send_web_login_security_fcm(cust_id: str, cust_kantor: str | None) -> None:
+    """Kirim push notifikasi keamanan login web di background agar respons login instan."""
+    if not cust_id:
+        return
+    t_db_cust = None
+    try:
+        from app.db.models import Pelanggan
+        from app.services.fcm_service import send_push_notification
+        t_db_cust = TenantDatabaseManager.get_tenant_session(cust_kantor) if cust_kantor else None
+        if not t_db_cust:
+            return
+        cust_obj = t_db_cust.query(Pelanggan).filter(Pelanggan.id_pelanggan == cust_id).first()
+        if cust_obj and cust_obj.fcm_token and cust_obj.fcm_token.strip():
+            send_push_notification(
+                tokens=[cust_obj.fcm_token.strip()],
+                title="Pemberitahuan Keamanan MyTekno",
+                body=f"Halo {cust_obj.nama}, akun Anda baru saja login melalui Web Browser (Chrome/Windows).",
+                data={"type": "security_login", "platform": "WEB"},
+                channel_id="tekno_customer_channel",
+                sound="default"
+            )
+    except Exception as fcm_err:
+        logger.warning(f"FCM: Gagal mengirimkan push notifikasi login web pelanggan: {fcm_err}")
+    finally:
+        if t_db_cust:
+            t_db_cust.close()
+
+
 @router.post("/login")
-async def portal_auth_login(request: Request, db: Session = Depends(get_portal_db)):
+async def portal_auth_login(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_portal_db)
+):
     body = await request.json()
     identifier = body.get("identifier", "").strip()
     password = body.get("password", "").strip()
@@ -143,29 +175,13 @@ async def portal_auth_login(request: Request, db: Session = Depends(get_portal_d
     except Exception as e:
         logger.warning(f"Gagal mencatat log aktivitas login portal: {e}")
 
-    # Notifikasi Keamanan ke HP Android jika login dilakukan dari Web Browser (Chrome/Edge)
+    # Notifikasi Keamanan ke HP Android jika login dilakukan dari Web Browser (non-blocking background task)
     if platform == "WEB":
-        try:
-            cust_kantor = data.get("kantor")
-            t_db_cust = TenantDatabaseManager.get_tenant_session(cust_kantor) if cust_kantor else db
-            try:
-                from app.db.models import Pelanggan
-                from app.services.fcm_service import send_push_notification
-                cust_obj = t_db_cust.query(Pelanggan).filter(Pelanggan.id_pelanggan == data.get("id_pelanggan")).first()
-                if cust_obj and cust_obj.fcm_token and cust_obj.fcm_token.strip():
-                    send_push_notification(
-                        tokens=[cust_obj.fcm_token.strip()],
-                        title="Pemberitahuan Keamanan MyTekno",
-                        body=f"Halo {cust_obj.nama}, akun Anda baru saja login melalui Web Browser (Chrome/Windows).",
-                        data={"type": "security_login", "platform": "WEB"},
-                        channel_id="tekno_customer_channel",
-                        sound="default"
-                    )
-            finally:
-                if t_db_cust != db:
-                    t_db_cust.close()
-        except Exception as fcm_err:
-            logger.warning(f"FCM: Gagal mengirimkan push notifikasi login web pelanggan: {fcm_err}")
+        background_tasks.add_task(
+            _send_web_login_security_fcm,
+            data.get("id_pelanggan"),
+            data.get("kantor")
+        )
 
     response = JSONResponse(
         content={

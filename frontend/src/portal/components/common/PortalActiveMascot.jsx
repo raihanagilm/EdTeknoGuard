@@ -2,9 +2,25 @@ import React, { useState, useEffect } from 'react';
 import '../../../styles/mascots/index.css';
 
 /**
- * Cache in-memory untuk SVG yang telah di-fetch agar tidak fetch berulang kali
+ * Bundel seluruh SVG maskot secara sinkron via Vite agar tampil instan 0 ms tanpa menunggu fetch jaringan
  */
-const svgCache = {};
+const BUNDLED_MASCOTS = Object.fromEntries(
+  Object.entries(
+    import.meta.glob('../../../../public/mascots/*.svg', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    })
+  ).map(([filePath, svgText]) => {
+    const key = filePath.split('/').pop().replace(/\.svg$/i, '');
+    return [key, svgText];
+  })
+);
+
+/**
+ * Cache in-memory untuk SVG (diisi awal dari BUNDLED_MASCOTS)
+ */
+const svgCache = { ...BUNDLED_MASCOTS };
 
 /**
  * Daftar maskot rotasi berkala (bergantian setiap 3 menit / 180 detik)
