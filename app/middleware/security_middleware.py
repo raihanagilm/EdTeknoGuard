@@ -74,12 +74,15 @@ class LoginRateLimitMiddleware(BaseHTTPMiddleware):
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                     content={
                         "ok": False,
-                        "detail": "Terlalu banyak percobaan masuk. Mohon tunggu 1 menit demi keamanan akun Anda."
+                        "detail": "Terlalu banyak percobaan masuk yang gagal. Mohon tunggu 1 menit demi keamanan akun Anda."
                     },
                     headers={"Retry-After": str(self.window_seconds)}
                 )
 
-            # Catat timestamp percobaan saat ini
-            self.attempts[client_ip].append(now)
+            response = await call_next(request)
+            # Hanya hitung percobaan otentikasi yang GAGAL agar beberapa pengguna sah di 1 WiFi/NAT tidak saling memblokir
+            if response.status_code in (401, 403, 423):
+                self.attempts[client_ip].append(now)
+            return response
 
         return await call_next(request)

@@ -372,11 +372,26 @@ export function PortalCustomerApp() {
         } catch (_) {}
 
         // 3. Notifikasi Native Pengingat Tagihan dari Admin NOC
+        // Gunakan localStorage (bukan sessionStorage) & abaikan log lama (> 15 menit)
+        // agar pengingat jam 10:00 WIB tidak berulang setiap kali user membuka aplikasi / login ulang.
         const billingAlert = pel.billing_reminder;
         if (billingAlert && billingAlert.id) {
           const alertedBillingKey = `mytekno_alerted_billing_${billingAlert.id}`;
-          if (!sessionStorage.getItem(alertedBillingKey)) {
-            sessionStorage.setItem(alertedBillingKey, '1');
+          const alertTs = billingAlert.timestamp_iso ? Date.parse(billingAlert.timestamp_iso) : NaN;
+          const isFreshAlert = Number.isFinite(alertTs) && (Date.now() - alertTs) <= 15 * 60 * 1000;
+          const alreadyAlerted = (() => {
+            try {
+              return Boolean(localStorage.getItem(alertedBillingKey));
+            } catch (_) {
+              return Boolean(sessionStorage.getItem(alertedBillingKey));
+            }
+          })();
+          if (isFreshAlert && !alreadyAlerted) {
+            try {
+              localStorage.setItem(alertedBillingKey, '1');
+            } catch (_) {
+              sessionStorage.setItem(alertedBillingKey, '1');
+            }
             notifyCustomer(
               'Pengingat Tagihan Internet',
               billingAlert.pesan || 'Tagihan internet bulanan Anda telah terbit. Silakan lakukan pembayaran agar layanan tetap aktif.',
@@ -466,23 +481,26 @@ export function PortalCustomerApp() {
         fcmToken = window.AndroidBridge.getFcmToken() || null;
       } catch (_) {}
     }
+
+    // Optimistic UI: langsung keluar ke layar login pada klik pertama tanpa menunggu jaringan
+    try {
+      Object.keys(sessionStorage).forEach((k) => {
+        if (k.startsWith('mytekno_synced_fcm_token')) {
+          sessionStorage.removeItem(k);
+        }
+      });
+    } catch (_) {}
+    setIsAuthenticated(false);
+    setCustomer(null);
+    setDashboardData(null);
+    setViewState('login');
+    window.history.pushState({}, '', '/portal');
+    setActiveTab('beranda');
+
     try {
       await PortalAuthService.logout(fcmToken, platform);
     } catch (e) {
       console.error(e);
-    } finally {
-      try {
-        Object.keys(sessionStorage).forEach((k) => {
-          if (k.startsWith('mytekno_synced_fcm_token')) {
-            sessionStorage.removeItem(k);
-          }
-        });
-      } catch (_) {}
-      setIsAuthenticated(false);
-      setCustomer(null);
-      setViewState('login');
-      window.history.pushState({}, '', '/portal');
-      setActiveTab('beranda');
     }
   };
 

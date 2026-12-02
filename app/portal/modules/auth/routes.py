@@ -235,8 +235,16 @@ async def portal_auth_logout(request: Request, db: Session = Depends(get_portal_
         except Exception as e:
             logger.warning(f"FCM: Gagal membersihkan token saat logout pelanggan {cust.get('id_pelanggan')}: {e}")
 
+    from app.core.security import is_https_request
+    is_secure = is_https_request(request)
     response = JSONResponse(content={"ok": True, "message": "Logout berhasil!"})
-    response.delete_cookie(CUSTOMER_SESSION_COOKIE, path="/")
+    response.delete_cookie(
+        CUSTOMER_SESSION_COOKIE,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=is_secure,
+    )
     response.set_cookie(
         key=CUSTOMER_SESSION_COOKIE,
         value="",
@@ -244,7 +252,8 @@ async def portal_auth_logout(request: Request, db: Session = Depends(get_portal_
         expires=0,
         path="/",
         httponly=True,
-        samesite="lax"
+        samesite="lax",
+        secure=is_secure,
     )
     return response
 
