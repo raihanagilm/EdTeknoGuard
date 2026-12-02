@@ -43,6 +43,9 @@ finally:
     mdb.close()
 PY
 
+echo "[3b/5] Memastikan akun demo Play Store / QA (08111111001-003) tersedia..."
+.venv/bin/python scripts/seed_coba_dummy.py
+
 echo "[4/5] Me-restart service web & scheduler..."
 sudo systemctl restart edteknoguard edteknoguard-scheduler
 
