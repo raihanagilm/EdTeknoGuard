@@ -283,7 +283,10 @@ class PaymentService:
         """
         ident = cls.resolve_identity(pelanggan)
         billing_mode = NetworkBillService.normalize_billing_mode(getattr(pelanggan, "billing_mode", None)) if pelanggan else None
+        db_cache = cls._load_db_cache(pelanggan)
         if not ident:
+            if db_cache.get("demo_static") is True and isinstance(db_cache.get("billing_page"), dict):
+                return {**db_cache["billing_page"], "billing_mode": billing_mode}
             return {
                 "ok": True,
                 "va_state": "not_linked",
@@ -292,7 +295,6 @@ class PaymentService:
                 "unpaid": [], "next_bill": None, "channels": [], "other_unpaid": [],
             }
 
-        db_cache = cls._load_db_cache(pelanggan)
         cached_entry = db_cache.get("billing_page")
         if not force_live and cls._is_db_cache_fresh(cached_entry) and isinstance(cached_entry.get("data"), dict):
             return {**cached_entry["data"], "billing_mode": billing_mode}
@@ -439,10 +441,16 @@ class PaymentService:
     @classmethod
     def build_history(cls, pelanggan, limit: int = 24, db=None, force_live: bool = False) -> Dict[str, Any]:
         ident = cls.resolve_identity(pelanggan)
+        db_cache = cls._load_db_cache(pelanggan)
         if not ident:
+            if (
+                db_cache.get("demo_static") is True
+                and isinstance(db_cache.get("history"), dict)
+                and isinstance(db_cache["history"].get("invoices"), list)
+            ):
+                return {"ok": True, "linked": True, "invoices": db_cache["history"]["invoices"][:limit]}
             return {"ok": True, "linked": False, "invoices": []}
 
-        db_cache = cls._load_db_cache(pelanggan)
         cached_entry = db_cache.get("history")
         if (
             not force_live

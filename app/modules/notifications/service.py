@@ -86,6 +86,7 @@ class NotificationService:
                     "level": "warning",
                     "badge": f"{len(unread_tickets)} Tiket",
                     "time": first_t.created_at.strftime("%H:%M") if first_t.created_at else "",
+                    "sort_ts": first_t.created_at.timestamp() if first_t.created_at else 0.0,
                     "count": len(unread_tickets),
                     "kantor": first_t.kantor or kantor or "all"
                 })
@@ -115,6 +116,7 @@ class NotificationService:
                     "level": "warning" if t.status == "MENUNGGU" else "info",
                     "badge": f"Tiket {t.status}",
                     "time": t.created_at.strftime("%H:%M") if t.created_at else "",
+                    "sort_ts": t.created_at.timestamp() if t.created_at else 0.0,
                     "kantor": t.kantor or kantor or "all",
                     "id_tiket": t.id_tiket,
                     "id_pelanggan": t.id_pelanggan
@@ -199,6 +201,7 @@ class NotificationService:
                     "level": "los" if is_los else ("critical" if is_critical else "warning"),
                     "badge": badge_label,
                     "time": waktu_cek.strftime("%H:%M") if waktu_cek else "",
+                    "sort_ts": waktu_cek.timestamp() if waktu_cek else 0.0,
                     "kantor": cust_kantor or kantor or "all",
                     "id_pelanggan": cust_id,
                     "nama_pelanggan": cust_nama,
@@ -234,6 +237,7 @@ class NotificationService:
                         "level": "los",
                         "badge": f"{len(los_items)} TERPUTUS",
                         "time": first_los["time"],
+                        "sort_ts": first_los.get("sort_ts", 0.0),
                         "count": len(los_items),
                         "kantor": first_los.get('kantor') or kantor or "all",
                         "is_critical": True
@@ -261,6 +265,7 @@ class NotificationService:
                         "level": "critical",
                         "badge": f"{len(critical_items)} KRITIS",
                         "time": first_crit["time"],
+                        "sort_ts": first_crit.get("sort_ts", 0.0),
                         "count": len(critical_items),
                         "kantor": first_crit.get('kantor') or kantor or "all",
                         "is_critical": True
@@ -288,6 +293,7 @@ class NotificationService:
                         "level": "warning",
                         "badge": f"{len(warning_items)} WASPADA",
                         "time": first_warn["time"],
+                        "sort_ts": first_warn.get("sort_ts", 0.0),
                         "count": len(warning_items),
                         "kantor": first_warn.get('kantor') or kantor or "all",
                         "is_critical": False
@@ -465,9 +471,15 @@ class NotificationService:
             "night_mode_end": current_cfg.get("night_mode_end", "06:00")
         }
 
-        # Urutkan notifikasi: level critical dahulu, lalu warning, lalu info
-        level_order = {"critical": 0, "warning": 1, "info": 2}
-        items_list.sort(key=lambda x: level_order.get(x.get("level", "info"), 3))
+        # Urutkan notifikasi dari paling baru di atas (tie-breaker: tingkat keparahan)
+        now_ts = get_now_wib().timestamp()
+        level_order = {"los": 0, "critical": 1, "warning": 2, "invalid": 3, "info": 4}
+        items_list.sort(
+            key=lambda x: (
+                -float(x.get("sort_ts") if x.get("sort_ts") is not None else now_ts),
+                level_order.get(x.get("level", "info"), 5),
+            )
+        )
 
         return {
             "status": "success",

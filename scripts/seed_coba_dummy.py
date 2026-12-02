@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
 Seeder idempoten 3 akun dummy lokal (Coba 1, Coba 2, Coba 3) di kantor tengaran:
-1. Coba 1 (08111111001) -> LUNAS, kuota kecil (42.5 GB)
-2. Coba 2 (08111111002) -> BELUM_BAYAR, kuota besar (2088.1 GB -> 2.09 TB)
-3. Coba 3 (08111111003) -> OVERDUE (Nunggak), kuota besar (1250.6 GB -> 1.25 TB)
+1. Coba 1 (08111111001) -> LUNAS, 18 riwayat pembayaran, kuota kecil (42.5 GB)
+2. Coba 2 (08111111002) -> BELUM_BAYAR (1 tagihan aktif + 6 riwayat), kuota besar (2088.1 GB -> 2.09 TB)
+3. Coba 3 (08111111003) -> OVERDUE / Nunggak 3 bulan (Rp 450.000 + 4 riwayat), kuota besar (1250.6 GB -> 1.25 TB)
 """
 import json
 import sys
@@ -32,6 +32,125 @@ from app.db.models import (
 from app.portal.core.security import get_password_hash
 
 
+def _build_demo_channels(suffix: str, base_amount: int = 150000) -> list:
+    return [
+        {
+            "channel": "800",
+            "bank": "BRI Virtual Account",
+            "bank_key": "bri",
+            "va_number": f"8801081111110{suffix}",
+            "admin_fee": 2500,
+            "amount_to_pay": base_amount + 2500,
+        },
+        {
+            "channel": "802",
+            "bank": "Mandiri Virtual Account",
+            "bank_key": "mandiri",
+            "va_number": f"8902081111110{suffix}",
+            "admin_fee": 4000,
+            "amount_to_pay": base_amount + 4000,
+        },
+        {
+            "channel": "702",
+            "bank": "BCA Virtual Account",
+            "bank_key": "bca",
+            "va_number": f"7021081111110{suffix}",
+            "admin_fee": 4000,
+            "amount_to_pay": base_amount + 4000,
+        },
+    ]
+
+
+def _build_demo_unpaid_invoice(inv_id: int, code_suffix: str, period: str, due_date: str, amount: int, overdue: bool) -> dict:
+    year_str, month_str = period.split("-")
+    return {
+        "id": inv_id,
+        "number": f"INV/{year_str}/{month_str}/{code_suffix}",
+        "type": "langganan",
+        "billing_period": period,
+        "issue_date": f"{period}-01",
+        "due_date": due_date,
+        "subtotal": amount,
+        "discount": 0,
+        "total": amount,
+        "status": "unpaid",
+        "overdue": overdue,
+        "items": [
+            {
+                "package_name": "Paket 20 Mbps",
+                "package_speed": 20,
+                "price": amount,
+                "quantity": 1,
+                "subtotal": amount,
+            }
+        ],
+        "payment": None,
+    }
+
+
+def _build_demo_history(base_id: int, code_suffix: str, start_year: int, start_month: int, count: int, amount: int = 150000) -> list:
+    methods = [
+        ("gateway", "Virtual Account", "BRI Virtual Account"),
+        ("gateway", "Virtual Account", "Mandiri Virtual Account"),
+        ("transfer", "Transfer Bank", "BCA TeknoIndo"),
+        ("tunai", "Tunai", None),
+    ]
+    rows = []
+    year, month = start_year, start_month
+    for idx in range(count):
+        period = f"{year:04d}-{month:02d}"
+        pay_day = 12 + (idx % 10)
+        pay_date = f"{year:04d}-{month:02d}-{pay_day:02d}"
+        method, method_label, bank_acc = methods[idx % len(methods)]
+        inv_num = f"INV/{year:04d}/{month:02d}/{code_suffix}"
+        inv_id = base_id - idx
+        rows.append(
+            {
+                "id": inv_id,
+                "date": pay_date,
+                "amount": amount,
+                "method": method,
+                "method_label": method_label,
+                "bank_account": bank_acc,
+                "credit_used": 0,
+                "credit_added": 0,
+                "invoice": {
+                    "id": inv_id,
+                    "number": inv_num,
+                    "type": "langganan",
+                    "billing_period": period,
+                    "total": amount,
+                },
+                "number": inv_num,
+                "billing_period": period,
+                "type": "langganan",
+                "total": amount,
+                "payment": {
+                    "date": pay_date,
+                    "amount": amount,
+                    "method": method,
+                    "method_label": method_label,
+                },
+            }
+        )
+        month -= 1
+        if month == 0:
+            month = 12
+            year -= 1
+    return rows
+
+
+_COBA2_UNPAID = [
+    _build_demo_unpaid_invoice(900201, "002", "2026-12", "2026-12-25", 150000, False),
+]
+
+_COBA3_UNPAID = [
+    _build_demo_unpaid_invoice(900301, "003", "2026-10", "2026-10-25", 150000, True),
+    _build_demo_unpaid_invoice(900302, "003", "2026-11", "2026-11-25", 150000, True),
+    _build_demo_unpaid_invoice(900303, "003", "2026-12", "2026-12-25", 150000, False),
+]
+
+
 COBA_ACCOUNTS = [
     {
         "id_pelanggan": "CUST-COBA-001",
@@ -41,6 +160,7 @@ COBA_ACCOUNTS = [
         "paket": "Paket 20 Mbps",
         "billing_mode": "pascabayar",
         "status_pembayaran": "LUNAS",
+        "status_isolir": False,
         "total_tagihan": 0,
         "periode_tagihan": "2026-12",
         "jatuh_tempo": None,
@@ -55,14 +175,22 @@ COBA_ACCOUNTS = [
         "kuota_gb": 42.5,
         "daily_gb": [4.2, 6.8, 5.1, 7.4, 6.0, 5.5, 7.5],
         "billing_cache": {
-            "ok": True,
-            "va_state": "clear",
-            "billing_mode": "pascabayar",
-            "package_speed": "Paket 20 Mbps",
-            "next_bill": None,
-            "unpaid": [],
-            "unpaid_total": 0,
-            "channels": [],
+            "demo_static": True,
+            "billing_page": {
+                "ok": True,
+                "va_state": "no_bill",
+                "billing_mode": "pascabayar",
+                "message": "Tagihan internet bulan ini sudah lunas. Terima kasih telah membayar tepat waktu.",
+                "unpaid": [],
+                "unpaid_count": 0,
+                "unpaid_total": 0,
+                "next_bill": None,
+                "channels": [],
+                "other_unpaid": [],
+            },
+            "history": {
+                "invoices": _build_demo_history(800199, "001", 2026, 12, 18, 150000),
+            },
         },
         "ticket": None,
         "alert": {
@@ -78,6 +206,7 @@ COBA_ACCOUNTS = [
         "paket": "Paket 20 Mbps",
         "billing_mode": "pascabayar",
         "status_pembayaran": "BELUM_BAYAR",
+        "status_isolir": False,
         "total_tagihan": 150000,
         "periode_tagihan": "2026-12",
         "jatuh_tempo": date(2026, 12, 25),
@@ -92,40 +221,31 @@ COBA_ACCOUNTS = [
         "kuota_gb": 2088.1,
         "daily_gb": [280.4, 310.2, 295.0, 320.5, 290.0, 302.0, 290.0],
         "billing_cache": {
-            "ok": True,
-            "va_state": "active",
-            "billing_mode": "pascabayar",
-            "package_speed": "Paket 20 Mbps",
-            "next_bill": {
-                "id": "INV-COBA-002-202612",
-                "number": "INV/2026/12/002",
-                "billing_period": "2026-12",
-                "due_date": "2026-12-25",
-                "total": 150000,
-                "overdue": False,
-                "type": "bulanan",
+            "demo_static": True,
+            "billing_page": {
+                "ok": True,
+                "va_state": "payable",
+                "billing_mode": "pascabayar",
+                "message": None,
+                "unpaid": _COBA2_UNPAID,
+                "unpaid_count": 1,
+                "unpaid_total": 150000,
+                "next_bill": {
+                    "invoice_id": _COBA2_UNPAID[0]["id"],
+                    "number": _COBA2_UNPAID[0]["number"],
+                    "total": _COBA2_UNPAID[0]["total"],
+                    "type": _COBA2_UNPAID[0]["type"],
+                    "billing_period": _COBA2_UNPAID[0]["billing_period"],
+                    "due_date": _COBA2_UNPAID[0]["due_date"],
+                    "overdue": _COBA2_UNPAID[0]["overdue"],
+                    "items": _COBA2_UNPAID[0]["items"],
+                },
+                "channels": _build_demo_channels("02", 150000),
+                "other_unpaid": [],
             },
-            "unpaid": [
-                {
-                    "id": "INV-COBA-002-202612",
-                    "number": "INV/2026/12/002",
-                    "billing_period": "2026-12",
-                    "due_date": "2026-12-25",
-                    "total": 150000,
-                    "overdue": False,
-                    "type": "bulanan",
-                }
-            ],
-            "unpaid_total": 150000,
-            "channels": [
-                {
-                    "channel": "BRI",
-                    "bank": "BRI",
-                    "va_number": "880108111111002",
-                    "admin_fee": 2500,
-                    "amount_to_pay": 152500,
-                }
-            ],
+            "history": {
+                "invoices": _build_demo_history(800299, "002", 2026, 11, 6, 150000),
+            },
         },
         "ticket": {
             "id_tiket": "tkt202612010002",
@@ -147,9 +267,10 @@ COBA_ACCOUNTS = [
         "paket": "Paket 20 Mbps",
         "billing_mode": "pascabayar",
         "status_pembayaran": "OVERDUE",
-        "total_tagihan": 300000,
+        "status_isolir": True,
+        "total_tagihan": 450000,
         "periode_tagihan": "2026-10",
-        "jatuh_tempo": date(2026, 11, 25),
+        "jatuh_tempo": date(2026, 10, 25),
         "is_overdue": True,
         "ip_router": "10.10.99.3",
         "mac_address": "AA:BB:CC:00:00:03",
@@ -161,60 +282,42 @@ COBA_ACCOUNTS = [
         "kuota_gb": 1250.6,
         "daily_gb": [150.2, 190.4, 175.0, 210.0, 165.0, 180.0, 180.0],
         "billing_cache": {
-            "ok": True,
-            "va_state": "active",
-            "billing_mode": "pascabayar",
-            "package_speed": "Paket 20 Mbps",
-            "next_bill": {
-                "id": "INV-COBA-003-202610",
-                "number": "INV/2026/10/003",
-                "billing_period": "2026-10",
-                "due_date": "2026-11-25",
-                "total": 150000,
-                "overdue": True,
-                "type": "bulanan",
+            "demo_static": True,
+            "billing_page": {
+                "ok": True,
+                "va_state": "payable",
+                "billing_mode": "pascabayar",
+                "message": None,
+                "unpaid": _COBA3_UNPAID,
+                "unpaid_count": 3,
+                "unpaid_total": 450000,
+                "next_bill": {
+                    "invoice_id": _COBA3_UNPAID[0]["id"],
+                    "number": _COBA3_UNPAID[0]["number"],
+                    "total": _COBA3_UNPAID[0]["total"],
+                    "type": _COBA3_UNPAID[0]["type"],
+                    "billing_period": _COBA3_UNPAID[0]["billing_period"],
+                    "due_date": _COBA3_UNPAID[0]["due_date"],
+                    "overdue": _COBA3_UNPAID[0]["overdue"],
+                    "items": _COBA3_UNPAID[0]["items"],
+                },
+                "channels": _build_demo_channels("03", 150000),
+                "other_unpaid": _COBA3_UNPAID[1:],
             },
-            "unpaid": [
-                {
-                    "id": "INV-COBA-003-202610",
-                    "number": "INV/2026/10/003",
-                    "billing_period": "2026-10",
-                    "due_date": "2026-11-25",
-                    "total": 150000,
-                    "overdue": True,
-                    "type": "bulanan",
-                },
-                {
-                    "id": "INV-COBA-003-202611",
-                    "number": "INV/2026/11/003",
-                    "billing_period": "2026-11",
-                    "due_date": "2026-12-25",
-                    "total": 150000,
-                    "overdue": False,
-                    "type": "bulanan",
-                },
-            ],
-            "unpaid_total": 300000,
-            "channels": [
-                {
-                    "channel": "BRI",
-                    "bank": "BRI",
-                    "va_number": "880108111111003",
-                    "admin_fee": 2500,
-                    "amount_to_pay": 152500,
-                }
-            ],
+            "history": {
+                "invoices": _build_demo_history(800399, "003", 2026, 9, 4, 150000),
+            },
         },
         "ticket": {
             "id_tiket": "tkt202612010003",
             "kategori": "Kendala Tagihan dan Pembayaran",
-            "deskripsi": "Konfirmasi tunggakan 2 bulan akun Coba 3.",
+            "deskripsi": "Konfirmasi tunggakan 3 bulan (Oktober, November, Desember 2026) akun Coba 3.",
             "status": "DIPROSES",
             "catatan_teknisi": "Sedang diverifikasi oleh admin cabang.",
         },
         "alert": {
             "tipe_alert": "TAGIHAN_REMINDER",
-            "pesan": "Tagihan internet Oktober & November 2026 (Rp 300.000) telah melewati jatuh tempo. Mohon segera dilunasi.",
+            "pesan": "Tagihan internet 3 bulan (Okt, Nov & Des 2026, total Rp 450.000) belum dilunasi. Mohon segera lakukan pembayaran.",
         },
     },
 ]
@@ -245,7 +348,7 @@ def main() -> None:
             cust.is_active = True
             cust.is_monitored = False
             cust.status_lease = "bound"
-            cust.status_isolir = False
+            cust.status_isolir = bool(spec.get("status_isolir", False))
             cust.status_verifikasi = "TERVERIFIKASI"
             cust.lokasi_gps = "-7.387220, 110.517022"
             cust.password_portal = spec["no_hp"]
@@ -347,6 +450,12 @@ def main() -> None:
                             updated_at=now,
                         )
                     )
+                else:
+                    tkt.kategori = t_spec["kategori"]
+                    tkt.deskripsi = t_spec["deskripsi"]
+                    tkt.status = t_spec["status"]
+                    tkt.catatan_teknisi = t_spec["catatan_teknisi"]
+                    tkt.updated_at = now
 
             if spec["alert"]:
                 db.query(AlertLog).filter(AlertLog.id_pelanggan == pid).delete()

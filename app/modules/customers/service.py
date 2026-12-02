@@ -4,7 +4,7 @@ import io
 import re
 from datetime import datetime, timedelta
 from typing import Optional, List, Tuple, Dict, Any
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, func, case
 
 import openpyxl
@@ -128,215 +128,326 @@ class CustomerService:
         kantor: Optional[str] = None,
         allowed_kantor: Optional[List[str]] = None
     ) -> Tuple[int, List[Dict[str, Any]]]:
-        # Subquery ID log terbaru per id_pelanggan
-        subq = (
-            db.query(
-                LogPerformaONT.id_pelanggan,
-                func.max(LogPerformaONT.id).label('max_log_id')
-            )
-            .group_by(LogPerformaONT.id_pelanggan)
-            .subquery()
-        )
-
         current_period = get_current_period()
-
-        query = (
-            db.query(Pelanggan, LogPerformaONT, KuotaPelanggan)
-            .outerjoin(PerangkatONT, PerangkatONT.id_pelanggan == Pelanggan.id_pelanggan)
-            .outerjoin(subq, subq.c.id_pelanggan == Pelanggan.id_pelanggan)
-            .outerjoin(LogPerformaONT, LogPerformaONT.id == subq.c.max_log_id)
-            .outerjoin(
-                KuotaPelanggan,
-                (KuotaPelanggan.id_pelanggan == Pelanggan.id_pelanggan) & 
-                (KuotaPelanggan.periode_bulan == current_period)
-            )
-            .filter(Pelanggan.is_active == True)
+        clean_status = status if (status and status not in ("Semua Status", "ALL")) else None
+        filter_uses_log = (
+            (clean_status is not None and clean_status not in ("OFFLINE", "NONAKTIF", "OFF", "ISOLIR"))
+            or range_type in ("today", "7d", "30d")
+            or (range_type == "custom" and bool(start_date) and bool(end_date))
         )
-
-        if q and q.strip():
-            clean_q = q.strip()
-            search_pattern = f"%{clean_q}%"
-            conditions = [
-                Pelanggan.nama.ilike(search_pattern),
-                Pelanggan.id_pelanggan.ilike(search_pattern),
-                Pelanggan.alamat.ilike(search_pattern),
-                Pelanggan.no_hp.ilike(search_pattern),
-                PerangkatONT.jenis_modem.ilike(search_pattern),
-                PerangkatONT.ip_router.ilike(search_pattern),
-                PerangkatONT.ip_ont.ilike(search_pattern),
-                PerangkatONT.mac_address.ilike(search_pattern),
-                PerangkatONT.nama_wifi.ilike(search_pattern)
-            ]
-            # Normalisasi pencarian nomor WA/HP (08xxx <-> 628xxx)
-            digits_only = re.sub(r'\D', '', clean_q)
-            if len(digits_only) >= 4:
-                conditions.append(Pelanggan.no_hp.ilike(f"%{digits_only}%"))
-                if digits_only.startswith('08'):
-                    conditions.append(Pelanggan.no_hp.ilike(f"%62{digits_only[1:]}%"))
-                elif digits_only.startswith('628'):
-                    conditions.append(Pelanggan.no_hp.ilike(f"%0{digits_only[2:]}%"))
-            query = query.filter(or_(*conditions))
-
-        if pop and pop != "Semua POP" and pop != "ALL":
-            query = query.filter(Pelanggan.pop == pop)
-
-        cond_k = _build_kantor_condition(Pelanggan.kantor, kantor)
-        if cond_k is not None:
-            query = query.filter(cond_k)
-        elif allowed_kantor:
-            allowed_cond = _build_allowed_kantor_condition(Pelanggan.kantor, allowed_kantor)
-            if allowed_cond is not None:
-                query = query.filter(allowed_cond)
-
-        if status and status != "Semua Status" and status != "ALL":
-            if status == "OFFLINE":
-                query = query.filter(Pelanggan.status_lease == "waiting")
-            elif status == "NORMAL":
-                query = query.filter(
-                    Pelanggan.status_lease != "waiting",
-                    LogPerformaONT.status_koneksi == "NORMAL",
-                    LogPerformaONT.rx_power.isnot(None)
-                )
-            elif status == "WARNING":
-                query = query.filter(
-                    LogPerformaONT.status_koneksi == "WARNING",
-                    LogPerformaONT.rx_power.isnot(None),
-                    Pelanggan.status_lease != "waiting"
-                )
-            elif status == "CRITICAL":
-                query = query.filter(
-                    LogPerformaONT.status_koneksi == "CRITICAL",
-                    Pelanggan.status_lease != "waiting"
-                )
-            elif status == "LOS":
-                query = query.filter(
-                    or_(
-                        LogPerformaONT.status_koneksi == "LOS",
-                        Pelanggan.status_isolir == True,
-                        Pelanggan.status_pembayaran == "ISOLIR"
-                    )
-                )
-            elif status in ("NONAKTIF", "OFF"):
-                query = query.filter(Pelanggan.is_monitored == False)
-            elif status == "UNTESTED":
-                query = query.filter(
-                    or_(
-                        LogPerformaONT.id.is_(None),
-                        LogPerformaONT.status_koneksi == "UNTESTED",
-                        LogPerformaONT.status_koneksi.is_(None)
-                    )
-                )
-            elif status == "INVALID":
-                query = query.filter(
-                    or_(
-                        PerangkatONT.status_kredensial == "INVALID",
-                        LogPerformaONT.status_koneksi == "INVALID"
-                    )
-                )
-            elif status == "ISOLIR":
-                query = query.filter(
-                    or_(
-                        Pelanggan.status_isolir == True,
-                        Pelanggan.status_pembayaran == "ISOLIR"
-                    )
-                )
-            else:
-                query = query.filter(LogPerformaONT.status_koneksi == status)
-
-        if monitoring and monitoring != "all":
-            if monitoring in ("active", "true", "1"):
-                query = query.filter(Pelanggan.is_monitored == True)
-            elif monitoring in ("inactive", "false", "0"):
-                query = query.filter(Pelanggan.is_monitored == False)
+        sort_uses_log = sort_by in ("redaman_current", "rx_power", "status", "status_koneksi", "waktu_cek")
+        sort_uses_kuota = sort_by in ("kuota", "kuota_terpakai_gb", "terpakai_gb")
+        needs_log_in_base = filter_uses_log or sort_uses_log
 
         from app.services.network_bill_service import NetworkBillService
-        query = NetworkBillService.apply_billing_mode_filter(
-            query, Pelanggan.billing_mode, billing_mode
-        )
 
-        # Filter Rentang Waktu Tanggal (Berdasarkan waktu cek log terakhir atau tanggal terdaftar)
-        now = get_now_wib()
-        date_col = func.coalesce(LogPerformaONT.waktu_cek, Pelanggan.created_at)
-        if range_type == "today":
-            cutoff = datetime(now.year, now.month, now.day)
-            query = query.filter(date_col >= cutoff)
-        elif range_type == "7d":
-            cutoff = now - timedelta(days=7)
-            query = query.filter(date_col >= cutoff)
-        elif range_type == "30d":
-            cutoff = now - timedelta(days=30)
-            query = query.filter(date_col >= cutoff)
-        elif range_type == "custom" and start_date and end_date:
-            try:
-                s_dt = datetime.strptime(start_date.strip(), "%Y-%m-%d")
-                e_dt = datetime.strptime(end_date.strip(), "%Y-%m-%d") + timedelta(days=1)
-                query = query.filter(date_col >= s_dt, date_col < e_dt)
-            except ValueError:
-                pass
+        def _apply_common_filters(q_obj):
+            if q and q.strip():
+                clean_q = q.strip()
+                search_pattern = f"%{clean_q}%"
+                conditions = [
+                    Pelanggan.nama.ilike(search_pattern),
+                    Pelanggan.id_pelanggan.ilike(search_pattern),
+                    Pelanggan.alamat.ilike(search_pattern),
+                    Pelanggan.no_hp.ilike(search_pattern),
+                    PerangkatONT.jenis_modem.ilike(search_pattern),
+                    PerangkatONT.ip_router.ilike(search_pattern),
+                    PerangkatONT.ip_ont.ilike(search_pattern),
+                    PerangkatONT.mac_address.ilike(search_pattern),
+                    PerangkatONT.nama_wifi.ilike(search_pattern),
+                ]
+                digits_only = re.sub(r'\D', '', clean_q)
+                if len(digits_only) >= 4:
+                    conditions.append(Pelanggan.no_hp.ilike(f"%{digits_only}%"))
+                    if digits_only.startswith('08'):
+                        conditions.append(Pelanggan.no_hp.ilike(f"%62{digits_only[1:]}%"))
+                    elif digits_only.startswith('628'):
+                        conditions.append(Pelanggan.no_hp.ilike(f"%0{digits_only[2:]}%"))
+                q_obj = q_obj.filter(or_(*conditions))
 
-        total_count = query.count()
+            if pop and pop != "Semua POP" and pop != "ALL":
+                q_obj = q_obj.filter(Pelanggan.pop == pop)
 
-        # Dynamic sorting yang aman dan sesuai kolom tabel
-        effective_ip = func.coalesce(PerangkatONT.ip_ont, PerangkatONT.ip_router)
-        effective_status = case(
-            (LogPerformaONT.status_koneksi == "LOS", "LOS"),
-            (Pelanggan.status_lease == "waiting", "OFFLINE"),
-            (LogPerformaONT.status_koneksi.isnot(None), LogPerformaONT.status_koneksi),
-            else_="UNTESTED"
-        )
-        col_map = {
-            "id": Pelanggan.id,
-            "id_pelanggan": Pelanggan.id_pelanggan,
-            "nama": Pelanggan.nama,
-            "pop": Pelanggan.pop,
-            "ip_router": PerangkatONT.ip_router,
-            "ip_ont": PerangkatONT.ip_ont,
-            "ip": effective_ip,
-            "paket": Pelanggan.paket,
-            "jenis_modem": PerangkatONT.jenis_modem,
-            "modem": PerangkatONT.jenis_modem,
-            "redaman_baseline": PerangkatONT.redaman_baseline,
-            "status_kredensial": PerangkatONT.status_kredensial,
-            "redaman_current": LogPerformaONT.rx_power,
-            "rx_power": LogPerformaONT.rx_power,
-            "status": effective_status,
-            "status_koneksi": effective_status,
-            "kuota": KuotaPelanggan.kuota_terpakai_gb,
-            "kuota_terpakai_gb": KuotaPelanggan.kuota_terpakai_gb,
-            "terpakai_gb": KuotaPelanggan.kuota_terpakai_gb,
-            "is_monitored": Pelanggan.is_monitored,
-            "waktu_cek": LogPerformaONT.waktu_cek,
-            "created_at": Pelanggan.created_at
-        }
-        target_col = col_map.get(sort_by, Pelanggan.id)
-        if sort_by in ("rx_power", "redaman_current"):
-            # Jika user klik sort Redaman (dBm), arah 'asc' (default pertama klik) memprioritaskan BELUM CEK (null) di puncak tabel
-            if sort_dir.lower() == "desc":
-                # Pengurutan tertinggi ke terendah, nilai terukur di atas, null di akhir
-                query = query.order_by(target_col.is_(None), target_col.desc())
-            else:
-                # BELUM CEK (target_col is None) tampil paling atas/pertama, disusul nilai redaman terendah ke tertinggi
-                query = query.order_by(target_col.isnot(None), target_col.asc())
-        elif sort_by == "status_kredensial":
-            # Jika user klik sort status_kredensial (WiFi & Admin ONT):
-            # asc: Prioritaskan INVALID di baris paling atas/awal agar admin langsung tahu mana yang perlu diperbaiki kredensialnya
-            if sort_dir.lower() == "asc":
-                query = query.order_by(
-                    case((PerangkatONT.status_kredensial == "INVALID", 0), else_=1),
-                    PerangkatONT.status_kredensial.asc()
+            cond_k = _build_kantor_condition(Pelanggan.kantor, kantor)
+            if cond_k is not None:
+                q_obj = q_obj.filter(cond_k)
+            elif allowed_kantor:
+                allowed_cond = _build_allowed_kantor_condition(Pelanggan.kantor, allowed_kantor)
+                if allowed_cond is not None:
+                    q_obj = q_obj.filter(allowed_cond)
+
+            if clean_status == "OFFLINE":
+                q_obj = q_obj.filter(Pelanggan.status_lease == "waiting")
+            elif clean_status in ("NONAKTIF", "OFF"):
+                q_obj = q_obj.filter(Pelanggan.is_monitored == False)
+            elif clean_status == "ISOLIR":
+                q_obj = q_obj.filter(
+                    or_(
+                        Pelanggan.status_isolir == True,
+                        Pelanggan.status_pembayaran == "ISOLIR",
+                    )
                 )
-            else:
-                query = query.order_by(
-                    case((PerangkatONT.status_kredensial == "VALID", 0), else_=1),
-                    PerangkatONT.status_kredensial.desc()
-                )
-        elif sort_dir.lower() == "desc":
-            query = query.order_by(target_col.is_(None), target_col.desc())
-        else:
-            query = query.order_by(target_col.is_(None), target_col.asc())
+
+            if monitoring and monitoring != "all":
+                if monitoring in ("active", "true", "1"):
+                    q_obj = q_obj.filter(Pelanggan.is_monitored == True)
+                elif monitoring in ("inactive", "false", "0"):
+                    q_obj = q_obj.filter(Pelanggan.is_monitored == False)
+
+            q_obj = NetworkBillService.apply_billing_mode_filter(
+                q_obj, Pelanggan.billing_mode, billing_mode
+            )
+            return q_obj
 
         offset = (page - 1) * limit
-        rows = query.offset(offset).limit(limit).all()
+        effective_ip = func.coalesce(PerangkatONT.ip_ont, PerangkatONT.ip_router)
+
+        if not needs_log_in_base:
+            # Paging dua langkah: hitung total & ambil 15 pelanggan dulu tanpa menyentuh log_performa_ont,
+            # lalu ambil log terakhir & kuota khusus untuk 15 ID di halaman ini saja.
+            base_q = (
+                db.query(Pelanggan)
+                .outerjoin(PerangkatONT, PerangkatONT.id_pelanggan == Pelanggan.id_pelanggan)
+                .filter(Pelanggan.is_active == True)
+            )
+            base_q = _apply_common_filters(base_q)
+            total_count = int(base_q.with_entities(func.count(Pelanggan.id)).scalar() or 0)
+
+            if total_count == 0:
+                return 0, []
+
+            page_q = base_q.options(joinedload(Pelanggan.perangkat))
+            if sort_uses_kuota:
+                page_q = page_q.outerjoin(
+                    KuotaPelanggan,
+                    (KuotaPelanggan.id_pelanggan == Pelanggan.id_pelanggan)
+                    & (KuotaPelanggan.periode_bulan == current_period),
+                )
+
+            non_log_col_map = {
+                "id": Pelanggan.id,
+                "id_pelanggan": Pelanggan.id_pelanggan,
+                "nama": Pelanggan.nama,
+                "pop": Pelanggan.pop,
+                "ip_router": PerangkatONT.ip_router,
+                "ip_ont": PerangkatONT.ip_ont,
+                "ip": effective_ip,
+                "paket": Pelanggan.paket,
+                "jenis_modem": PerangkatONT.jenis_modem,
+                "modem": PerangkatONT.jenis_modem,
+                "redaman_baseline": PerangkatONT.redaman_baseline,
+                "status_kredensial": PerangkatONT.status_kredensial,
+                "kuota": KuotaPelanggan.kuota_terpakai_gb,
+                "kuota_terpakai_gb": KuotaPelanggan.kuota_terpakai_gb,
+                "terpakai_gb": KuotaPelanggan.kuota_terpakai_gb,
+                "is_monitored": Pelanggan.is_monitored,
+                "created_at": Pelanggan.created_at,
+            }
+            target_col = non_log_col_map.get(sort_by, Pelanggan.id)
+            if sort_by == "status_kredensial":
+                if sort_dir.lower() == "asc":
+                    page_q = page_q.order_by(
+                        case((PerangkatONT.status_kredensial == "INVALID", 0), else_=1),
+                        PerangkatONT.status_kredensial.asc(),
+                    )
+                else:
+                    page_q = page_q.order_by(
+                        case((PerangkatONT.status_kredensial == "VALID", 0), else_=1),
+                        PerangkatONT.status_kredensial.desc(),
+                    )
+            elif sort_dir.lower() == "desc":
+                page_q = page_q.order_by(target_col.is_(None), target_col.desc())
+            else:
+                page_q = page_q.order_by(target_col.is_(None), target_col.asc())
+
+            page_customers = page_q.offset(offset).limit(limit).all()
+            page_ids = [c.id_pelanggan for c in page_customers if c.id_pelanggan]
+
+            log_map: Dict[str, LogPerformaONT] = {}
+            kuota_map: Dict[str, KuotaPelanggan] = {}
+            if page_ids:
+                page_subq = (
+                    db.query(
+                        LogPerformaONT.id_pelanggan,
+                        func.max(LogPerformaONT.id).label("max_log_id"),
+                    )
+                    .filter(LogPerformaONT.id_pelanggan.in_(page_ids))
+                    .group_by(LogPerformaONT.id_pelanggan)
+                    .subquery()
+                )
+                for log_rec in (
+                    db.query(LogPerformaONT)
+                    .join(page_subq, LogPerformaONT.id == page_subq.c.max_log_id)
+                    .all()
+                ):
+                    log_map[log_rec.id_pelanggan] = log_rec
+
+                for k_rec in (
+                    db.query(KuotaPelanggan)
+                    .filter(
+                        KuotaPelanggan.id_pelanggan.in_(page_ids),
+                        KuotaPelanggan.periode_bulan == current_period,
+                    )
+                    .all()
+                ):
+                    kuota_map[k_rec.id_pelanggan] = k_rec
+
+            rows = [(c, log_map.get(c.id_pelanggan), kuota_map.get(c.id_pelanggan)) for c in page_customers]
+        else:
+            # Subquery murni tanpa JOIN di dalamnya agar MariaDB memakai Loose Index Scan
+            subq = (
+                db.query(
+                    LogPerformaONT.id_pelanggan,
+                    func.max(LogPerformaONT.id).label('max_log_id')
+                )
+                .group_by(LogPerformaONT.id_pelanggan)
+                .subquery()
+            )
+
+            query = (
+                db.query(Pelanggan, LogPerformaONT, KuotaPelanggan)
+                .options(joinedload(Pelanggan.perangkat))
+                .outerjoin(PerangkatONT, PerangkatONT.id_pelanggan == Pelanggan.id_pelanggan)
+                .outerjoin(subq, subq.c.id_pelanggan == Pelanggan.id_pelanggan)
+                .outerjoin(LogPerformaONT, LogPerformaONT.id == subq.c.max_log_id)
+                .outerjoin(
+                    KuotaPelanggan,
+                    (KuotaPelanggan.id_pelanggan == Pelanggan.id_pelanggan)
+                    & (KuotaPelanggan.periode_bulan == current_period),
+                )
+                .filter(Pelanggan.is_active == True)
+            )
+            query = _apply_common_filters(query)
+
+            if clean_status and clean_status not in ("OFFLINE", "NONAKTIF", "OFF", "ISOLIR"):
+                if clean_status == "NORMAL":
+                    query = query.filter(
+                        Pelanggan.status_lease != "waiting",
+                        LogPerformaONT.status_koneksi == "NORMAL",
+                        LogPerformaONT.rx_power.isnot(None)
+                    )
+                elif clean_status == "WARNING":
+                    query = query.filter(
+                        LogPerformaONT.status_koneksi == "WARNING",
+                        LogPerformaONT.rx_power.isnot(None),
+                        Pelanggan.status_lease != "waiting"
+                    )
+                elif clean_status == "CRITICAL":
+                    query = query.filter(
+                        LogPerformaONT.status_koneksi == "CRITICAL",
+                        Pelanggan.status_lease != "waiting"
+                    )
+                elif clean_status == "LOS":
+                    query = query.filter(
+                        or_(
+                            LogPerformaONT.status_koneksi == "LOS",
+                            Pelanggan.status_isolir == True,
+                            Pelanggan.status_pembayaran == "ISOLIR"
+                        )
+                    )
+                elif clean_status == "UNTESTED":
+                    query = query.filter(
+                        or_(
+                            LogPerformaONT.id.is_(None),
+                            LogPerformaONT.status_koneksi == "UNTESTED",
+                            LogPerformaONT.status_koneksi.is_(None)
+                        )
+                    )
+                elif clean_status == "INVALID":
+                    query = query.filter(
+                        or_(
+                            PerangkatONT.status_kredensial == "INVALID",
+                            LogPerformaONT.status_koneksi == "INVALID"
+                        )
+                    )
+                else:
+                    query = query.filter(LogPerformaONT.status_koneksi == clean_status)
+
+            # Filter Rentang Waktu Tanggal (Berdasarkan waktu cek log terakhir atau tanggal terdaftar)
+            now = get_now_wib()
+            date_col = func.coalesce(LogPerformaONT.waktu_cek, Pelanggan.created_at)
+            if range_type == "today":
+                cutoff = datetime(now.year, now.month, now.day)
+                query = query.filter(date_col >= cutoff)
+            elif range_type == "7d":
+                cutoff = now - timedelta(days=7)
+                query = query.filter(date_col >= cutoff)
+            elif range_type == "30d":
+                cutoff = now - timedelta(days=30)
+                query = query.filter(date_col >= cutoff)
+            elif range_type == "custom" and start_date and end_date:
+                try:
+                    s_dt = datetime.strptime(start_date.strip(), "%Y-%m-%d")
+                    e_dt = datetime.strptime(end_date.strip(), "%Y-%m-%d") + timedelta(days=1)
+                    query = query.filter(date_col >= s_dt, date_col < e_dt)
+                except ValueError:
+                    pass
+
+            if not filter_uses_log:
+                # Filter tidak menyentuh log (hanya sort_by yang menyentuh log) -> COUNT tanpa join log
+                cnt_q = (
+                    db.query(func.count(Pelanggan.id))
+                    .outerjoin(PerangkatONT, PerangkatONT.id_pelanggan == Pelanggan.id_pelanggan)
+                    .filter(Pelanggan.is_active == True)
+                )
+                cnt_q = _apply_common_filters(cnt_q)
+                total_count = int(cnt_q.scalar() or 0)
+            else:
+                total_count = int(query.with_entities(func.count(Pelanggan.id)).scalar() or 0)
+
+            effective_status = case(
+                (LogPerformaONT.status_koneksi == "LOS", "LOS"),
+                (Pelanggan.status_lease == "waiting", "OFFLINE"),
+                (LogPerformaONT.status_koneksi.isnot(None), LogPerformaONT.status_koneksi),
+                else_="UNTESTED"
+            )
+            col_map = {
+                "id": Pelanggan.id,
+                "id_pelanggan": Pelanggan.id_pelanggan,
+                "nama": Pelanggan.nama,
+                "pop": Pelanggan.pop,
+                "ip_router": PerangkatONT.ip_router,
+                "ip_ont": PerangkatONT.ip_ont,
+                "ip": effective_ip,
+                "paket": Pelanggan.paket,
+                "jenis_modem": PerangkatONT.jenis_modem,
+                "modem": PerangkatONT.jenis_modem,
+                "redaman_baseline": PerangkatONT.redaman_baseline,
+                "status_kredensial": PerangkatONT.status_kredensial,
+                "redaman_current": LogPerformaONT.rx_power,
+                "rx_power": LogPerformaONT.rx_power,
+                "status": effective_status,
+                "status_koneksi": effective_status,
+                "kuota": KuotaPelanggan.kuota_terpakai_gb,
+                "kuota_terpakai_gb": KuotaPelanggan.kuota_terpakai_gb,
+                "terpakai_gb": KuotaPelanggan.kuota_terpakai_gb,
+                "is_monitored": Pelanggan.is_monitored,
+                "waktu_cek": LogPerformaONT.waktu_cek,
+                "created_at": Pelanggan.created_at
+            }
+            target_col = col_map.get(sort_by, Pelanggan.id)
+            if sort_by in ("rx_power", "redaman_current"):
+                if sort_dir.lower() == "desc":
+                    query = query.order_by(target_col.is_(None), target_col.desc())
+                else:
+                    query = query.order_by(target_col.isnot(None), target_col.asc())
+            elif sort_by == "status_kredensial":
+                if sort_dir.lower() == "asc":
+                    query = query.order_by(
+                        case((PerangkatONT.status_kredensial == "INVALID", 0), else_=1),
+                        PerangkatONT.status_kredensial.asc()
+                    )
+                else:
+                    query = query.order_by(
+                        case((PerangkatONT.status_kredensial == "VALID", 0), else_=1),
+                        PerangkatONT.status_kredensial.desc()
+                    )
+            elif sort_dir.lower() == "desc":
+                query = query.order_by(target_col.is_(None), target_col.desc())
+            else:
+                query = query.order_by(target_col.is_(None), target_col.asc())
+
+            rows = query.offset(offset).limit(limit).all()
 
         result = []
         for c, latest_log, kuota_rec in rows:

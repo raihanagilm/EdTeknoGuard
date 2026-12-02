@@ -138,53 +138,55 @@ class MonitoringService:
         monitored_inactive = max(0, total_all - monitored_active)
         offline_count = int((pel_row[2] if pel_row else 0) or 0)
 
-        subq_query = (
+        # Subquery murni tanpa JOIN pelanggan agar MariaDB memakai Loose Index Scan
+        subq = (
             db.query(
                 LogPerformaONT.id_pelanggan,
                 func.max(LogPerformaONT.id).label("max_id")
             )
-            .join(Pelanggan, Pelanggan.id_pelanggan == LogPerformaONT.id_pelanggan)
-            .filter(
-                Pelanggan.is_active == True
-            )
+            .group_by(LogPerformaONT.id_pelanggan)
+            .subquery()
         )
-        if cond is not None:
-            subq_query = subq_query.filter(cond)
-        elif allowed_cond is not None:
-            subq_query = subq_query.filter(allowed_cond)
-        subq = subq_query.group_by(LogPerformaONT.id_pelanggan).subquery()
-
-        status_rows = (
-            db.query(LogPerformaONT.status_koneksi, func.count(LogPerformaONT.id))
-            .join(subq, LogPerformaONT.id == subq.c.max_id)
-            .group_by(LogPerformaONT.status_koneksi)
-            .all()
-        )
-        status_counts = {row[0]: int(row[1] or 0) for row in status_rows}
-        normal_count = status_counts.get("NORMAL", 0)
-        warning_count = status_counts.get("WARNING", 0)
-        critical_count = status_counts.get("CRITICAL", 0)
-        los_count = status_counts.get("LOS", 0)
 
         from app.db.models import PerangkatONT
-        invalid_q = (
-            db.query(func.count(Pelanggan.id))
+        # Gabungkan perhitungan status koneksi log terbaru + invalid dalam 1 query tunggal
+        # dengan filter Pelanggan di luar subquery agar tidak membangun temp table ratusan ribu baris.
+        latest_agg_q = (
+            db.query(
+                func.sum(case((LogPerformaONT.status_koneksi == "NORMAL", 1), else_=0)).label("normal_count"),
+                func.sum(case((LogPerformaONT.status_koneksi == "WARNING", 1), else_=0)).label("warning_count"),
+                func.sum(case((LogPerformaONT.status_koneksi == "CRITICAL", 1), else_=0)).label("critical_count"),
+                func.sum(case((LogPerformaONT.status_koneksi == "LOS", 1), else_=0)).label("los_count"),
+                func.sum(
+                    case(
+                        (
+                            or_(
+                                PerangkatONT.status_kredensial == "INVALID",
+                                LogPerformaONT.status_koneksi == "INVALID",
+                            ),
+                            1,
+                        ),
+                        else_=0,
+                    )
+                ).label("invalid_count"),
+            )
+            .select_from(Pelanggan)
             .outerjoin(PerangkatONT, PerangkatONT.id_pelanggan == Pelanggan.id_pelanggan)
             .outerjoin(subq, subq.c.id_pelanggan == Pelanggan.id_pelanggan)
             .outerjoin(LogPerformaONT, LogPerformaONT.id == subq.c.max_id)
-            .filter(
-                Pelanggan.is_active == True,
-                or_(
-                    PerangkatONT.status_kredensial == "INVALID",
-                    LogPerformaONT.status_koneksi == "INVALID"
-                )
-            )
+            .filter(Pelanggan.is_active == True)
         )
         if cond is not None:
-            invalid_q = invalid_q.filter(cond)
+            latest_agg_q = latest_agg_q.filter(cond)
         elif allowed_cond is not None:
-            invalid_q = invalid_q.filter(allowed_cond)
-        invalid_count = invalid_q.scalar() or 0
+            latest_agg_q = latest_agg_q.filter(allowed_cond)
+
+        agg_row = latest_agg_q.first()
+        normal_count = int((agg_row[0] if agg_row else 0) or 0)
+        warning_count = int((agg_row[1] if agg_row else 0) or 0)
+        critical_count = int((agg_row[2] if agg_row else 0) or 0)
+        los_count = int((agg_row[3] if agg_row else 0) or 0)
+        invalid_count = int((agg_row[4] if agg_row else 0) or 0)
 
         from app.modules.settings.service import SystemSettingsService
         office_settings = SystemSettingsService.get_settings(db, kantor=kantor)

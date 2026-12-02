@@ -394,6 +394,72 @@ class TestPaymentDbFirstCache(unittest.TestCase):
             self.assertTrue(res.get("stale"))
             self.assertEqual(res["va_state"], "payable")
 
+    def test_demo_static_coba_accounts_billing_dan_riwayat(self):
+        import json
+        from scripts.seed_coba_dummy import COBA_ACCOUNTS
+
+        by_phone = {acc["no_hp"]: acc for acc in COBA_ACCOUNTS}
+
+        def _make_demo_cust(spec):
+            return type(
+                "PelangganStub",
+                (),
+                {
+                    "kantor": "tengaran",
+                    "id_pelanggan": spec["id_pelanggan"],
+                    "billing_mode": spec["billing_mode"],
+                    "billing_cache_json": json.dumps(spec["billing_cache"]),
+                },
+            )()
+
+        # 08111111001: LUNAS + 18 riwayat pembayaran
+        c1 = _make_demo_cust(by_phone["08111111001"])
+        b1 = PaymentService.build_billing_page(c1, force_live=True)
+        h1 = PaymentService.build_history(c1, limit=24, force_live=True)
+        self.assertEqual(b1["va_state"], "no_bill")
+        self.assertEqual(b1["unpaid"], [])
+        self.assertTrue(h1["linked"])
+        self.assertEqual(len(h1["invoices"]), 18)
+
+        # 08111111002: BELUM_BAYAR (1 tagihan aktif + kanal VA + 6 riwayat)
+        c2 = _make_demo_cust(by_phone["08111111002"])
+        b2 = PaymentService.build_billing_page(c2, force_live=True)
+        h2 = PaymentService.build_history(c2, limit=24, force_live=True)
+        self.assertEqual(b2["va_state"], "payable")
+        self.assertEqual(len(b2["unpaid"]), 1)
+        self.assertEqual(b2["unpaid_total"], 150000)
+        self.assertGreaterEqual(len(b2["channels"]), 1)
+        self.assertEqual(len(h2["invoices"]), 6)
+
+        # 08111111003: OVERDUE nunggak 3 bulan (Rp 450.000 + 4 riwayat)
+        c3 = _make_demo_cust(by_phone["08111111003"])
+        b3 = PaymentService.build_billing_page(c3, force_live=True)
+        h3 = PaymentService.build_history(c3, limit=24, force_live=True)
+        self.assertEqual(b3["va_state"], "payable")
+        self.assertEqual(len(b3["unpaid"]), 3)
+        self.assertEqual(len(b3["other_unpaid"]), 2)
+        self.assertEqual(b3["unpaid_total"], 450000)
+        self.assertEqual(len(h3["invoices"]), 4)
+
+    def test_pelanggan_non_demo_tanpa_identitas_tetap_not_linked(self):
+        import json
+        cust = type(
+            "PelangganStub",
+            (),
+            {
+                "kantor": "tengaran",
+                "id_pelanggan": "CUST-REAL-999",
+                "billing_mode": "pascabayar",
+                "billing_cache_json": json.dumps({"billing_page": {"va_state": "payable", "unpaid": [{"id": 1}]}}),
+            },
+        )()
+        b = PaymentService.build_billing_page(cust)
+        h = PaymentService.build_history(cust)
+        self.assertEqual(b["va_state"], "not_linked")
+        self.assertEqual(b["unpaid"], [])
+        self.assertFalse(h["linked"])
+        self.assertEqual(h["invoices"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
