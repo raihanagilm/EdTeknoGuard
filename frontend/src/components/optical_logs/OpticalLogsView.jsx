@@ -14,7 +14,7 @@ import {
   Check,
   X
 } from 'lucide-react';
-import { LogsService } from '../../services/api';
+import { useOpticalLogsTableQuery } from '../../hooks/useNocTableQueries';
 import {
   ModuleHeader,
   MetricCard,
@@ -25,14 +25,13 @@ import {
 import { DesktopTableSkeleton, MobileCardStackSkeleton } from '../common/DeviceAdaptiveSkeleton';
 
 export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0, critThreshold = -27.0, onNavigateCustomer, initialSearch = '', onClearInitialSearch }) {
-  const [logs, setLogs] = useState([]);
-  const [summary, setSummary] = useState({ total_records: 0, normal: 0, warning: 0, critical: 0, los: 0 });
-  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(initialSearch || '');
+  const [appliedSearch, setAppliedSearch] = useState(initialSearch || '');
 
   useEffect(() => {
     if (initialSearch) {
       setSearch(initialSearch);
+      setAppliedSearch(initialSearch);
       if (onClearInitialSearch) onClearInitialSearch();
     }
   }, [initialSearch]);
@@ -47,8 +46,6 @@ export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0
   const maxDate = new Date().toISOString().split('T')[0];
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(15);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
   const [sortField, setSortField] = useState('waktu_cek');
   const [sortDir, setSortDir] = useState('desc');
 
@@ -62,67 +59,50 @@ export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0
     setPage(1);
   };
 
-  const fetchLogs = async (overrideSearch) => {
-    setLoading(true);
-    try {
-      const activeSearch = overrideSearch !== undefined ? overrideSearch : search;
-      const params = {
-        page,
-        limit,
-        range: filterRange,
-        sort_by: sortField,
-        sort_dir: sortDir
-      };
-      if (activeOffice && activeOffice !== 'all') params.kantor = activeOffice;
-      if (activeSearch) params.q = activeSearch;
-      if (filterStatus) params.status = filterStatus;
-      if (filterRange === 'custom') {
-        if (!appliedStartDate || !appliedEndDate) {
-          // Jangan kirim request jika custom tanggal belum diterapkan
-          setLoading(false);
-          return;
-        }
-        params.start_date = appliedStartDate;
-        params.end_date = appliedEndDate;
-      }
+  const isCustomReady = filterRange !== 'custom' || (Boolean(appliedStartDate) && Boolean(appliedEndDate));
+  const logsQuery = useOpticalLogsTableQuery(
+    {
+      page,
+      limit,
+      filterRange,
+      sortField,
+      sortDir,
+      activeOffice,
+      search: appliedSearch,
+      filterStatus,
+      appliedStartDate,
+      appliedEndDate,
+    },
+    isCustomReady
+  );
 
-      const res = await LogsService.list(params);
-      if (res.ok && res.data) {
-        const rawList = res.data.data || res.data.logs || [];
-        setLogs(rawList);
-        const total = res.data.total || res.data.total_count || rawList.length;
-        setTotalCount(total);
-        setTotalPages(Math.ceil(total / limit) || 1);
-        if (res.data.min_date && !minDate) {
-          setMinDate(res.data.min_date);
-        }
-        if (res.data.summary) {
-          setSummary(res.data.summary);
-        } else {
-          setSummary({ total_records: total, normal: 0, warning: 0, kritis_los: 0 });
-        }
-      }
-    } catch (err) {
-      console.error('Gagal mengambil data log:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const logs = logsQuery.data?.logs ?? [];
+  const totalCount = logsQuery.data?.totalCount ?? 0;
+  const totalPages = logsQuery.data?.totalPages ?? 1;
+  const summary = logsQuery.data?.summary ?? { total_records: 0, normal: 0, warning: 0, critical: 0, los: 0 };
+  const loading = logsQuery.isPending && !logsQuery.data;
+  const isTransitioning = logsQuery.isFetching && !loading;
 
   useEffect(() => {
-    fetchLogs();
-  }, [page, limit, filterStatus, filterRange, appliedStartDate, appliedEndDate, activeOffice, sortField, sortDir]);
+    if (logsQuery.data?.minDate && !minDate) {
+      setMinDate(logsQuery.data.minDate);
+    }
+  }, [logsQuery.data?.minDate, minDate]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     setPage(1);
-    fetchLogs();
+    if (appliedSearch === search) {
+      logsQuery.refetch();
+    } else {
+      setAppliedSearch(search);
+    }
   };
 
   const handleClearSearch = () => {
     setSearch('');
+    setAppliedSearch('');
     setPage(1);
-    fetchLogs('');
   };
 
   const handleApplyCustomDate = () => {
@@ -136,6 +116,7 @@ export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0
 
   const resetFilters = () => {
     setSearch('');
+    setAppliedSearch('');
     setFilterStatus('');
     setFilterRange('today');
     setStartDate('');
@@ -143,6 +124,7 @@ export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0
     setAppliedStartDate('');
     setAppliedEndDate('');
     setPage(1);
+    logsQuery.refetch();
   };
 
   return (
@@ -343,7 +325,7 @@ export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0
                 className="p-1.5 sm:p-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 rounded-xl text-xs font-mono font-bold transition flex items-center justify-center min-h-[34px] sm:min-h-[36px] shrink-0 cursor-pointer"
                 title="Reset Filter"
               >
-                <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${logsQuery.isFetching ? 'animate-spin' : ''}`} />
               </button>
             </div>
           </form>
@@ -351,6 +333,7 @@ export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0
       </div>
 
       {/* 3. Tabel Riwayat (Sorting Aktif, Tanpa Checkbox Sesuai SOP) */}
+      <div className={isTransitioning ? 'opacity-60 transition-opacity duration-150' : 'transition-opacity duration-150'}>
       <DataTableContainer
         page={page}
         totalPages={totalPages}
@@ -630,6 +613,7 @@ export function OpticalLogsView({ activeOffice = 'cabang', warnThreshold = -26.0
         </table>
         </div>
       </DataTableContainer>
+      </div>
     </div>
   );
 }

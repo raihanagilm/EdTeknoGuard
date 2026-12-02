@@ -14,7 +14,7 @@ import {
   Activity,
   X
 } from 'lucide-react';
-import { QuotaService } from '../../services/api';
+import { useQuotaTableQuery } from '../../hooks/useNocTableQueries';
 import {
   ModuleHeader,
   MetricCard,
@@ -27,15 +27,11 @@ import { ToastNotification } from '../common/ToastNotification';
 import { formatDataSizeFromGb, splitDataSizeFromGb } from '../../utils/dataUnit';
 
 export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
-  const [quotaList, setQuotaList] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [search, setSearch] = useState('');
   const [filterPaket, setFilterPaket] = useState('all');
   const [filterLevel, setFilterLevel] = useState('all');
   const [filterDropdownOpen, setFilterDropdownOpen] = useState(false);
-  const [paketOptions, setPaketOptions] = useState([]);
-  const [currentPeriod, setCurrentPeriod] = useState('');
-  const [activeKantor, setActiveKantor] = useState(activeOffice);
   const [sortField, setSortField] = useState('terpakai_gb');
   const [sortDir, setSortDir] = useState('desc');
   const [page, setPage] = useState(1);
@@ -56,26 +52,18 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
     setPage(1);
   };
 
-  const fetchQuota = async () => {
-    setLoading(true);
-    try {
-      const res = await QuotaService.getOverview(activeOffice);
-      if (res.ok && res.data) {
-        const list = res.data.quota || res.data.data || [];
-        setQuotaList(list);
-        setPaketOptions(res.data.paket_options || []);
-        setCurrentPeriod(res.data.current_period || '');
-        setActiveKantor(res.data.active_kantor || activeOffice);
-      }
-    } catch (err) {
-      console.error('Gagal mengambil data kuota:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const quotaQuery = useQuotaTableQuery(activeOffice);
+  const quotaList = quotaQuery.data?.quotaList ?? [];
+  const paketOptions = quotaQuery.data?.paketOptions ?? [];
+  const currentPeriod = quotaQuery.data?.currentPeriod ?? '';
+  const activeKantor = quotaQuery.data?.activeKantor ?? activeOffice;
+  const loading = quotaQuery.isPending && !quotaQuery.data;
+  const isTransitioning = quotaQuery.isFetching && !loading;
+
+  const fetchQuota = () => quotaQuery.refetch();
 
   useEffect(() => {
-    fetchQuota();
+    setPage(1);
   }, [activeOffice]);
 
   const filteredQuota = quotaList.filter((item) => {
@@ -305,7 +293,7 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
               <button
                 onClick={async () => {
                   try {
-                    setLoading(true);
+                    setSyncing(true);
                     const resp = await fetch('/api/mikrotik/sync-quota', {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
@@ -322,29 +310,29 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
                     console.error('Gagal sync kuota:', e);
                     showToast('Gagal terhubung ke router MikroTik.', 'error', 'Koneksi Gagal');
                   } finally {
-                    setLoading(false);
+                    setSyncing(false);
                   }
                 }}
-                disabled={loading}
+                disabled={syncing || quotaQuery.isFetching}
                 className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-cyan-900 text-[11px] sm:text-xs font-mono font-bold transition min-h-[34px] sm:min-h-[36px] flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs disabled:opacity-50"
                 title="Sinkronkan data kuota langsung dari Simple Queues MikroTik"
               >
-                {loading ? (
+                {syncing ? (
                   <RefreshCw className="w-3.5 h-3.5 text-cyan-700 animate-spin" />
                 ) : (
                   <Activity className="w-3.5 h-3.5 text-cyan-700" />
                 )}
-                <span className="hidden sm:inline">{loading ? 'Syncing...' : 'Sync MikroTik'}</span>
-                <span className="sm:hidden">{loading ? '...' : 'Sync'}</span>
+                <span className="hidden sm:inline">{syncing ? 'Syncing...' : 'Sync MikroTik'}</span>
+                <span className="sm:hidden">{syncing ? '...' : 'Sync'}</span>
               </button>
 
               <button
                 onClick={fetchQuota}
-                disabled={loading}
+                disabled={quotaQuery.isFetching}
                 className="p-1.5 sm:p-2 rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-900 border border-cyan-200 transition min-h-[34px] sm:min-h-[36px] flex items-center justify-center shrink-0 cursor-pointer"
                 title="Muat Ulang"
               >
-                <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${loading ? 'animate-spin' : ''}`} />
+                <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${quotaQuery.isFetching ? 'animate-spin' : ''}`} />
               </button>
             </div>
           </div>
@@ -352,6 +340,7 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
       </div>
 
       {/* 4. Tabel Pemakaian Kuota (Sorting Aktif, Tanpa Checkbox Sesuai SOP) */}
+      <div className={isTransitioning ? 'opacity-60 transition-opacity duration-150' : 'transition-opacity duration-150'}>
       <DataTableContainer
         page={page}
         totalPages={totalPages}
@@ -566,6 +555,7 @@ export function QuotaView({ activeOffice = 'cabang', onNavigateCustomer }) {
         </table>
         </div>
       </DataTableContainer>
+      </div>
     </div>
   );
 }

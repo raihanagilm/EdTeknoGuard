@@ -75,7 +75,7 @@ export function PortalToastNotification({
     <div
       role="alert"
       aria-live="polite"
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-[calc(4.5rem+4dvh)] inset-x-0 mx-auto w-[calc(100%-2rem)] max-w-[360px] z-[9999] pointer-events-auto transition-all duration-200 animate-in fade-in slide-in-from-bottom-2"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 sm:right-5 left-auto max-w-[calc(100vw-2rem)] sm:max-w-[340px] w-auto z-[9999] pointer-events-auto transition-all duration-200 animate-in fade-in slide-in-from-bottom-2"
     >
       <div
         className={`px-3 py-2.5 rounded-xl shadow-lg shadow-slate-950/20 border backdrop-blur-md flex items-center gap-2.5 ${current.bgClass}`}

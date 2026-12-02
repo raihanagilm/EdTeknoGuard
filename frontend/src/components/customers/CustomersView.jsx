@@ -41,6 +41,8 @@ import {
 } from '../common/CommonUI'
 import { CustomersFilterBar } from './CustomersFilterBar'
 import { CustomersTable } from './CustomersTable'
+import { useCustomersTableQuery } from '../../hooks/useNocTableQueries'
+import { queryClient } from '../../lib/queryClient'
 import { CustomerImportWizard } from './CustomerImportWizard'
 import { CustomerDetailModal } from './CustomerDetailModal'
 import { ConfirmDialogModal } from '../common/ConfirmDialogModal'
@@ -57,9 +59,6 @@ export function CustomersView({
   initialStatus = 'ALL',
   onClearInitialStatus
 }) {
-  const [customers, setCustomers] = useState([])
-  const [totalRecords, setTotalRecords] = useState(0)
-  const [loading, setLoading] = useState(false)
   const [searchQuery, setSearchQuery] = useState(initialSearch || '')
   const [filterStatus, setFilterStatus] = useState(initialStatus || 'ALL')
   const [filterBillingMode, setFilterBillingMode] = useState('ALL')
@@ -340,42 +339,45 @@ export function CustomersView({
     setPage(1)
   }
 
-  // Fetch Customers From FastAPI Backend (/api/customers)
-  const fetchCustomers = async (silent = false) => {
-    if (!silent) setLoading(true)
-    try {
-      let url = `/api/customers?page=${page}&limit=${limit}&sort_by=${sortField}&sort_dir=${sortDir}`
-      if (activeOffice && activeOffice !== 'all') url += `&kantor=${encodeURIComponent(activeOffice)}`
-      if (debouncedSearch && debouncedSearch.trim()) url += `&q=${encodeURIComponent(debouncedSearch.trim())}`
-      if (filterStatus !== 'ALL') url += `&status=${filterStatus}`
-      if (filterBillingMode !== 'ALL') url += `&billing_mode=${encodeURIComponent(filterBillingMode)}`
-      if (filterPop !== 'ALL') url += `&pop=${encodeURIComponent(filterPop)}`
+  // Fetch Customers via React Query (keepPreviousData + cache 25s antar menu/kantor/KPI)
+  const customerQueryParams = {
+    page,
+    limit,
+    sortField,
+    sortDir,
+    activeOffice,
+    search: debouncedSearch,
+    filterStatus,
+    filterBillingMode,
+    filterPop,
+  }
+  const customersQuery = useCustomersTableQuery(customerQueryParams)
+  const customers = customersQuery.data?.customers ?? []
+  const totalRecords = customersQuery.data?.totalRecords ?? 0
+  const loading = customersQuery.isPending && !customersQuery.data
+  const isTransitioning = customersQuery.isFetching && !loading
 
-      const res = await fetch(url)
-      if (res.ok) {
-        const json = await res.json()
-        if (json.data) {
-          setCustomers(json.data)
-          setTotalRecords(json.total || json.data.length)
-          if (json.stats) setStats(json.stats)
-          if (json.pops && Array.isArray(json.pops) && json.pops.length > 0) {
-            setPopOptions(json.pops)
-          }
-        } else if (Array.isArray(json)) {
-          setCustomers(json)
-          setTotalRecords(json.length)
-        }
+  const setCustomers = (updater) => {
+    queryClient.setQueryData(['noc', 'customers', customerQueryParams], (old) => {
+      const prevList = old?.customers ?? []
+      const nextList = typeof updater === 'function' ? updater(prevList) : updater
+      return {
+        ...(old || { totalRecords: nextList.length, stats: null, pops: [] }),
+        customers: nextList,
       }
-    } catch (err) {
-      console.warn('Backend offline, using simulated customer state:', err)
-    } finally {
-      if (!silent) setLoading(false)
-    }
+    })
   }
 
   useEffect(() => {
-    fetchCustomers()
-  }, [page, limit, filterStatus, filterBillingMode, filterPop, activeOffice, sortField, sortDir, debouncedSearch])
+    if (customersQuery.data?.stats) {
+      setStats(customersQuery.data.stats)
+    }
+    if (Array.isArray(customersQuery.data?.pops) && customersQuery.data.pops.length > 0) {
+      setPopOptions(customersQuery.data.pops)
+    }
+  }, [customersQuery.data])
+
+  const fetchCustomers = () => customersQuery.refetch()
 
   // State Modal Konfirmasi Kustom
   const [confirmModal, setConfirmModal] = useState({
@@ -788,41 +790,43 @@ export function CustomersView({
         setImportModalOpen={setImportModalOpen}
         activeOffice={activeOffice}
         fetchCustomers={fetchCustomers}
-        loading={loading}
+        loading={customersQuery.isFetching}
         selectedIds={selectedIds}
         setSelectedIds={setSelectedIds}
         handleBulkDelete={handleBulkDelete}
         bulkDeleting={bulkDeleting}
       />
 
-      {/* 3. Tabel Pelanggan */}
-      <CustomersTable
-        customers={customers}
-        loading={loading}
-        page={page}
-        limit={limit}
-        setLimit={setLimit}
-        setPage={setPage}
-        totalRecords={totalRecords}
-        selectedIds={selectedIds}
-        setSelectedIds={setSelectedIds}
-        sortField={sortField}
-        sortDir={sortDir}
-        handleSort={handleSort}
-        handleSortIpRouter={handleSortIpRouter}
-        probingId={probingId}
-        probeCooldowns={probeCooldowns}
-        handleSingleProbe={handleSingleProbe}
-        activeMenuId={activeMenuId}
-        setActiveMenuId={setActiveMenuId}
-        handleOpenDetail={handleOpenDetail}
-        handleOpenEdit={handleOpenEdit}
-        handleDeleteCustomer={handleDeleteCustomer}
-        handleToggleMonitoring={handleToggleMonitoring}
-        isOfficeActive={isOfficeActive}
-        warnThreshold={warnThreshold}
-        critThreshold={critThreshold}
-      />
+      {/* 3. Tabel Pelanggan (keepPreviousData + opacity-60 saat transisi) */}
+      <div className={isTransitioning ? 'opacity-60 transition-opacity duration-150' : 'transition-opacity duration-150'}>
+        <CustomersTable
+          customers={customers}
+          loading={loading}
+          page={page}
+          limit={limit}
+          setLimit={setLimit}
+          setPage={setPage}
+          totalRecords={totalRecords}
+          selectedIds={selectedIds}
+          setSelectedIds={setSelectedIds}
+          sortField={sortField}
+          sortDir={sortDir}
+          handleSort={handleSort}
+          handleSortIpRouter={handleSortIpRouter}
+          probingId={probingId}
+          probeCooldowns={probeCooldowns}
+          handleSingleProbe={handleSingleProbe}
+          activeMenuId={activeMenuId}
+          setActiveMenuId={setActiveMenuId}
+          handleOpenDetail={handleOpenDetail}
+          handleOpenEdit={handleOpenEdit}
+          handleDeleteCustomer={handleDeleteCustomer}
+          handleToggleMonitoring={handleToggleMonitoring}
+          isOfficeActive={isOfficeActive}
+          warnThreshold={warnThreshold}
+          critThreshold={critThreshold}
+        />
+      </div>
 
       {/* Modal Edit Pelanggan */}
       {modalOpen && (

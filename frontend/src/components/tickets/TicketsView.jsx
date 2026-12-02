@@ -19,6 +19,8 @@ import {
   X
 } from 'lucide-react';
 import { TicketsService } from '../../services/api';
+import { useTicketsTableQuery } from '../../hooks/useNocTableQueries';
+import { queryClient } from '../../lib/queryClient';
 import {
   ModuleHeader,
   MetricCard,
@@ -30,8 +32,6 @@ import { DesktopTableSkeleton, MobileCardStackSkeleton } from '../common/DeviceA
 import { ToastNotification } from '../common/ToastNotification';
 
 export function TicketsView({ activeOffice = 'cabang', currentUser = { role: 'super admin' }, onNavigateCustomer, initialSearch = '', onClearInitialSearch }) {
-  const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('SEMUA');
   const [search, setSearch] = useState(initialSearch || '');
 
@@ -68,35 +68,17 @@ export function TicketsView({ activeOffice = 'cabang', currentUser = { role: 'su
     setTimeout(() => setToast({ show: false, message: '', type: 'success' }), 5000);
   };
 
-  const fetchTickets = async (isSilent = false) => {
-    if (!isSilent) setLoading(true);
-    try {
-      const res = await TicketsService.list(filterStatus);
-      if (res.ok && res.data) {
-        setTickets(res.data.tickets || []);
-      }
-    } catch (err) {
-      if (!isSilent) {
-        console.error('Gagal mengambil data tiket:', err);
-        showToast('Gagal memuat daftar tiket', 'error');
-      }
-    } finally {
-      if (!isSilent) setLoading(false);
-    }
-  };
+  const ticketsQuery = useTicketsTableQuery(activeOffice, filterStatus);
+  const tickets = ticketsQuery.data ?? [];
+  const loading = ticketsQuery.isPending && !ticketsQuery.data;
+  const isTransitioning = ticketsQuery.isFetching && ticketsQuery.isPlaceholderData;
+
+  const fetchTickets = () => ticketsQuery.refetch();
 
   useEffect(() => {
-    fetchTickets(false);
     setPage(1);
     setActiveMenuId(null);
     setMenuAnchor(null);
-
-    // Auto-refresh silent setiap 5 detik agar tiket baru langsung muncul tanpa reload browser
-    const pollInterval = setInterval(() => {
-      fetchTickets(true);
-    }, 5000);
-
-    return () => clearInterval(pollInterval);
   }, [filterStatus, activeOffice]);
 
   useEffect(() => {
@@ -144,7 +126,9 @@ export function TicketsView({ activeOffice = 'cabang', currentUser = { role: 'su
       const res = await TicketsService.updateStatus(ticket.id_tiket, nextStatus, ticket.catatan_teknisi || '');
       if (res.ok && res.data && res.data.status === 'success') {
         showToast(res.data.message || `Status #${ticket.id_tiket} berhasil diubah ke ${nextStatus}`);
-        setTickets(prev => prev.map(item => item.id_tiket === ticket.id_tiket ? { ...item, status: nextStatus } : item));
+        queryClient.setQueryData(['noc', 'tickets', activeOffice, filterStatus], (prev = []) =>
+          prev.map(item => item.id_tiket === ticket.id_tiket ? { ...item, status: nextStatus } : item)
+        );
       } else {
         showToast(res.data?.message || 'Gagal mengubah status tiket', 'error');
         fetchTickets();
@@ -345,6 +329,7 @@ export function TicketsView({ activeOffice = 'cabang', currentUser = { role: 'su
       </FilterContainer>
 
       {/* 4. Tabel Tiket (Sorting Aktif, Tanpa Checkbox Sesuai SOP) */}
+      <div className={isTransitioning ? 'opacity-60 transition-opacity duration-150' : 'transition-opacity duration-150'}>
       <DataTableContainer
         page={page}
         totalPages={totalPages}
@@ -725,6 +710,7 @@ export function TicketsView({ activeOffice = 'cabang', currentUser = { role: 'su
         </table>
         </div>
       </DataTableContainer>
+      </div>
 
       {/* Modal Kelola Status Tiket */}
       {selectedTicket && (

@@ -306,8 +306,8 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
               )}
             </div>
 
-              {/* Pagination Controls (< 1 2 3 ... 7 8 >) */}
-              {!loading && filteredTickets.length > 0 && (
+              {/* Pagination Controls (< 1 2 3 ... 7 8 >) — disembunyikan bila hanya 1 halaman */}
+              {!loading && filteredTickets.length > 0 && totalPages > 1 && (
                 <div className="px-4 py-3 bg-gray-50 border-t border-gray-100 flex flex-col items-center gap-1.5">
                   <PortalPagination
                     currentPage={currentPage}

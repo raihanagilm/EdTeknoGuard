@@ -400,40 +400,49 @@ export const PortalDashboardTab = React.memo(function PortalDashboardTab({ data,
               </button>
             </div>
 
-            {/* KARTU KANAN: Tagihan Iuran Tema Biru dengan Lipatan Kertas */}
-            <div
-              className="min-w-0 relative bg-blue-600 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden shadow-xs text-white"
-              style={{
-                clipPath: "polygon(0 0, calc(100% - 1.5rem) 0, 100% 1.5rem, 100% 100%, 0 100%)",
-              }}
-            >
-              {/* Elemen Lipatan Kertas (Folded Flap) di Pojok Kanan Atas */}
-              <div
-                className="absolute top-0 right-0 w-6 h-6 bg-blue-800 rounded-bl-lg pointer-events-none"
-                style={{
-                  clipPath: "polygon(0 0, 0 100%, 100% 100%)",
-                }}
-              />
+            {/* KARTU KANAN: Tagihan Bulanan / Tagihan Terakhir dengan Lipatan Kertas */}
+            {(() => {
+              const totalTagihanNum = Number(customer.total_tagihan || 0);
+              const isUnpaid =
+                ['BELUM_BAYAR', 'OVERDUE', 'ISOLIR', 'MENUNGGAK'].includes(
+                  String(customer.status_pembayaran || '').toUpperCase()
+                ) ||
+                customer.status_tagihan === 'MENUNGGAK' ||
+                totalTagihanNum > 0;
+              const displayNominal =
+                isUnpaid && totalTagihanNum > 0
+                  ? totalTagihanNum
+                  : Number(customer.harga_paket || 150000);
 
-              {/* Info Tagihan */}
-              {(() => {
-                const totalTagihanNum = Number(customer.total_tagihan || 0);
-                const isUnpaid =
-                  ['BELUM_BAYAR', 'OVERDUE', 'ISOLIR', 'MENUNGGAK'].includes(
-                    String(customer.status_pembayaran || '').toUpperCase()
-                  ) ||
-                  customer.status_tagihan === 'MENUNGGAK' ||
-                  totalTagihanNum > 0;
-                const displayNominal =
-                  isUnpaid && totalTagihanNum > 0
-                    ? totalTagihanNum
-                    : Number(customer.harga_paket || 150000);
-                return (
+              return (
+                <div
+                  className={`min-w-0 relative rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden shadow-xs text-white ${
+                    isUnpaid ? 'bg-rose-600' : 'bg-blue-600'
+                  }`}
+                  style={{
+                    clipPath: "polygon(0 0, calc(100% - 1.5rem) 0, 100% 1.5rem, 100% 100%, 0 100%)",
+                  }}
+                >
+                  {/* Elemen Lipatan Kertas (Folded Flap) di Pojok Kanan Atas */}
+                  <div
+                    className={`absolute top-0 right-0 w-6 h-6 rounded-bl-lg pointer-events-none ${
+                      isUnpaid ? 'bg-rose-800' : 'bg-blue-800'
+                    }`}
+                    style={{
+                      clipPath: "polygon(0 0, 0 100%, 100% 100%)",
+                    }}
+                  />
+
+                  {/* Info Tagihan */}
                   <div className="min-w-0 pr-3">
                     <h3 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate">
-                      Tagihan Iuran
+                      {isUnpaid ? 'Tagihan Bulanan' : 'Tagihan Terakhir'}
                     </h3>
-                    <p className="text-[0.6875rem] sm:text-xs font-medium text-blue-100 mt-0.5 truncate">
+                    <p
+                      className={`text-[0.6875rem] sm:text-xs font-medium mt-0.5 truncate ${
+                        isUnpaid ? 'text-rose-100' : 'text-blue-100'
+                      }`}
+                    >
                       {isUnpaid ? 'Belum Dibayar' : 'Sudah Lunas'}
                     </p>
 
@@ -441,18 +450,22 @@ export const PortalDashboardTab = React.memo(function PortalDashboardTab({ data,
                       Rp {displayNominal.toLocaleString('id-ID')}
                     </div>
                   </div>
-                );
-              })()}
 
-              {/* Tombol Aksi: Detail Tagihan */}
-              <button
-                type="button"
-                onClick={() => onNavigate('pembayaran')}
-                className="w-full bg-white hover:bg-blue-50 active:scale-[0.99] transition-all text-blue-900 font-bold text-[0.6875rem] sm:text-xs py-2 px-2.5 sm:px-3 rounded-xl cursor-pointer text-center shadow-xs whitespace-nowrap"
-              >
-                Detail Tagihan
-              </button>
-            </div>
+                  {/* Tombol Aksi: Detail Tagihan */}
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('pembayaran')}
+                    className={`w-full bg-white active:scale-[0.99] transition-all font-bold text-[0.6875rem] sm:text-xs py-2 px-2.5 sm:px-3 rounded-xl cursor-pointer text-center shadow-xs whitespace-nowrap ${
+                      isUnpaid
+                        ? 'hover:bg-rose-50 text-rose-700'
+                        : 'hover:bg-blue-50 text-blue-900'
+                    }`}
+                  >
+                    Detail Tagihan
+                  </button>
+                </div>
+              );
+            })()}
           </div>
 
 

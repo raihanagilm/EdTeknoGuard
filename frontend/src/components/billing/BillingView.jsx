@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { BillingService } from '../../services/api'
+import { useBillingTableQuery } from '../../hooks/useNocTableQueries'
 import { SegmentedStatusBar } from '../common/CommonUI'
 import { BillingFilterBar } from './BillingFilterBar'
 import { BillingTable } from './BillingTable'
@@ -7,10 +8,6 @@ import { BillingMessageModal } from './BillingMessageModal'
 import { ToastNotification } from '../common/ToastNotification'
 
 export function BillingView({ activeOffice, currentUser, onNavigateCustomer }) {
-  const [loading, setLoading] = useState(false)
-  const [summary, setSummary] = useState({})
-  const [data, setData] = useState([])
-  const [pagination, setPagination] = useState({ page: 1, limit: 15, total_records: 0, total_pages: 1 })
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [billingModeFilter, setBillingModeFilter] = useState('ALL')
@@ -33,35 +30,30 @@ export function BillingView({ activeOffice, currentUser, onNavigateCustomer }) {
 
   const formatRupiah = (val) => `Rp ${Math.round(val || 0).toLocaleString('id-ID')}`
 
-  const loadData = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await BillingService.getOverview({
-        kantor: activeOffice,
-        q: searchQuery,
-        status: statusFilter,
-        billing_mode: billingModeFilter,
-        sort_by: sortField || undefined,
-        sort_dir: sortDir || undefined,
-        page,
-        limit
-      })
-      if (res) {
-        const items = Array.isArray(res.data) ? res.data : (Array.isArray(res) ? res : [])
-        setData(items)
-        setSummary(res.summary || {})
-        setPagination(res.pagination || { page: 1, limit, total_records: 0, total_pages: 1 })
-      }
-    } catch (err) {
-      showToast('Gagal memuat data pembayaran: ' + (err.message || 'Error server'), 'error')
-    } finally {
-      setLoading(false)
-    }
-  }, [activeOffice, searchQuery, statusFilter, billingModeFilter, page, limit, sortField, sortDir])
+  const billingQuery = useBillingTableQuery({
+    activeOffice,
+    searchQuery,
+    statusFilter,
+    billingModeFilter,
+    sortField,
+    sortDir,
+    page,
+    limit,
+  })
+
+  const data = billingQuery.data?.data ?? []
+  const summary = billingQuery.data?.summary ?? {}
+  const pagination = billingQuery.data?.pagination ?? { page: 1, limit, total_records: 0, total_pages: 1 }
+  const isInitialLoading = billingQuery.isPending && !billingQuery.data
+  const isTransitioning = billingQuery.isFetching && !isInitialLoading
+
+  const loadData = useCallback(() => billingQuery.refetch(), [billingQuery.refetch])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
+    if (billingQuery.isError && billingQuery.error) {
+      showToast('Gagal memuat data pembayaran: ' + (billingQuery.error.message || 'Error server'), 'error')
+    }
+  }, [billingQuery.isError, billingQuery.error])
 
   const handleSort = (field) => {
     if (sortField === field) {
@@ -237,32 +229,34 @@ export function BillingView({ activeOffice, currentUser, onNavigateCustomer }) {
         onRefresh={loadData}
         onSyncAll={handleSyncAll}
         syncingAll={syncingAll}
-        loading={loading}
+        loading={billingQuery.isFetching}
         lastSyncTime={summary.terakhir_sinkron || '-'}
       />
 
-      {/* 3. Tabel Data Tagihan */}
-      <BillingTable
-        data={data}
-        loading={loading}
-        selectedIds={selectedIds}
-        onToggleSelect={handleToggleSelect}
-        onSelectAllCurrentPage={handleSelectAllCurrentPage}
-        onSyncSingle={handleSyncSingle}
-        syncingId={syncingId}
-        onCopyVA={handleCopyVA}
-        copiedVA={copiedVA}
-        pagination={pagination}
-        onPageChange={(p) => setPage(p)}
-        onLimitChange={(newLimit) => {
-          setLimit(newLimit)
-          setPage(1)
-        }}
-        onNavigateCustomer={onNavigateCustomer}
-        sortField={sortField}
-        sortDir={sortDir}
-        onSort={handleSort}
-      />
+      {/* 3. Tabel Data Tagihan (keepPreviousData + opacity-60 saat transisi) */}
+      <div className={isTransitioning ? 'opacity-60 transition-opacity duration-150' : 'transition-opacity duration-150'}>
+        <BillingTable
+          data={data}
+          loading={isInitialLoading}
+          selectedIds={selectedIds}
+          onToggleSelect={handleToggleSelect}
+          onSelectAllCurrentPage={handleSelectAllCurrentPage}
+          onSyncSingle={handleSyncSingle}
+          syncingId={syncingId}
+          onCopyVA={handleCopyVA}
+          copiedVA={copiedVA}
+          pagination={pagination}
+          onPageChange={(p) => setPage(p)}
+          onLimitChange={(newLimit) => {
+            setLimit(newLimit)
+            setPage(1)
+          }}
+          onNavigateCustomer={onNavigateCustomer}
+          sortField={sortField}
+          sortDir={sortDir}
+          onSort={handleSort}
+        />
+      </div>
 
       {/* Modal Pengiriman Pesan */}
       <BillingMessageModal

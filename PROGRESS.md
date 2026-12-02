@@ -1,12 +1,16 @@
 # PROGRESS.md — Status Pelacakan Sesi & Keberlanjutan Sistem
 
 ## Current State
-- Last commit: 9d9892b
-- Test status: passing (75 offline unit & performance pytest passed; Vite production build `index-CfiFWQKZ.js` & `oxlint src` 0 errors)
-- Active module: Kolom Hash SHA-256 Terindeks `fcm_token_hash` (A2)
+- Last commit: b8e1791
+- Test status: passing (97 pytest passed; Vite production build `6.38s` & `oxlint src` 0 errors)
+- Active module: Optimasi Performa TeknoGuard (Tahap 1 SQL + Tahap 2 React Query 5 Tabel) + Akun Demo MyTekno + Perbaikan UI & Urutan Notifikasi
 - Baseline: Green
 
 ## In Progress
+- Selesai & Terverifikasi (PASS) — Optimasi Performa TeknoGuard (Tahap 1 & 2) + Akun Demo & UI Portal:
+  - **Backend SQL TeknoGuard (Tahap 1):** Optimasi `get_kpi_metrics` ([monitoring/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/modules/monitoring/service.py), `2.640 ms -> 29 ms`), paging dua langkah + count kondisional di `get_customers` ([customers/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/modules/customers/service.py), `209 ms -> 6,9 ms`), dan *deferred join* + cache 15 detik untuk `summary` & `total_count` di [optical_logs/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/modules/optical_logs/service.py) (`585 ms -> 5,4 ms`).
+  - **Frontend React Query 5 Tabel NOC (Tahap 2):** Menambahkan [useNocTableQueries.js](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/hooks/useNocTableQueries.js) (`keepPreviousData`, `staleTime: 25s`, `opacity-60` saat transisi) untuk `CustomersView`, `BillingView`, `OpticalLogsView`, `TicketsView`, dan `QuotaView`.
+  - **Data Demo MyTekno & UI Portal:** Menambahkan jalur `demo_static` di [payment/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/modules/payment/service.py) dan memperbarui [seed_coba_dummy.py](file:///d:/databaru/Magang/EdTeknoGuard/scripts/seed_coba_dummy.py) (18 riwayat lunas `08111111001`, 1 tagihan + 6 riwayat `08111111002`, tunggakan 3 bulan `Rp 450.000` + `status_isolir=True` + 4 riwayat `08111111003`); perbaikan toast mepet kanan, hide pagination 1 halaman, kartu tagihan Beranda biru (Lunas / `Tagihan Terakhir`) vs merah (Belum Dibayar / `Tagihan Bulanan`), serta urutan notifikasi terbaru-di-atas di Portal & Admin NOC.
 - Selesai & Terverifikasi (PASS) — Indeks Hash Token FCM A2:
   - **Kolom & Indeks `fcm_token_hash` ([models.py](file:///d:/databaru/Magang/EdTeknoGuard/app/db/models.py), [tenant_database.py](file:///d:/databaru/Magang/EdTeknoGuard/app/core/tenant_database.py)):** Menambahkan `fcm_token_hash` (`CHAR(64)` berindeks `ix_pelanggan_fcm_token_hash`) pada model `Pelanggan` beserta auto-alter & backfill SQL idempoten `SHA2(TRIM(fcm_token), 256)`.
   - **Lookup & Sinkronisasi Hash ([customer_service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/services/customer_service.py)):** Menggunakan `_hash_fcm_token()` untuk query lookup tanpa full-table scan dan menjaga nilai `fcm_token_hash` selalu sinkron saat binding maupun logout. Memperluas [test_portal_fcm_token_binding.py](file:///d:/databaru/Magang/EdTeknoGuard/tests/test_portal_fcm_token_binding.py) (75 passed).

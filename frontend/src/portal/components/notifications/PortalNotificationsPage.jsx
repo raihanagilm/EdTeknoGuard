@@ -224,7 +224,29 @@ export function PortalNotificationsPage({
     pel.status_pembayaran === 'OVERDUE' ||
     pel.status_pembayaran === 'ISOLIR';
 
-  // Bangun daftar notifikasi dengan skema monokromatik biru & slate konsisten
+  const parseSortTs = (raw) => {
+    if (!raw) return 0;
+    if (typeof raw === 'number') return raw;
+    const str = String(raw).trim();
+    if (!str) return 0;
+    // Format DD/MM/YYYY HH:MM atau DD/MM HH:MM
+    const dmy = str.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?:\s+(\d{1,2}):(\d{2}))?/);
+    if (dmy) {
+      const now = new Date();
+      const day = Number(dmy[1]);
+      const month = Number(dmy[2]) - 1;
+      const year = dmy[3] ? Number(dmy[3]) : now.getFullYear();
+      const hour = dmy[4] ? Number(dmy[4]) : 12;
+      const minute = dmy[5] ? Number(dmy[5]) : 0;
+      const dt = new Date(year, month, day, hour, minute, 0, 0);
+      return Number.isNaN(dt.getTime()) ? 0 : dt.getTime();
+    }
+    const normalized = str.includes('T') ? str : str.replace(' ', 'T');
+    const parsed = new Date(normalized);
+    return Number.isNaN(parsed.getTime()) ? 0 : parsed.getTime();
+  };
+
+  // Bangun daftar notifikasi dengan skema monokromatik biru & slate konsisten, urut terbaru di atas
   const notificationList = useMemo(() => {
     const items = [];
 
@@ -236,12 +258,14 @@ export function PortalNotificationsPage({
 
     // 0. Notifikasi Pesan Pengingat Resmi dari Admin NOC
     if (pel.billing_reminder && hasUnpaidBill) {
+      const remTs = parseSortTs(pel.billing_reminder.waktu_iso || pel.billing_reminder.waktu) || Date.now();
       items.push({
         id: pel.billing_reminder.id,
         category: 'BILLING',
         title: 'Pengingat Tagihan Internet (NOC)',
         desc: pel.billing_reminder.pesan,
         timestamp: pel.billing_reminder.waktu,
+        sortTs: remTs,
         actionText: 'Bayar Sekarang',
         actionTab: 'pembayaran',
         actionSubTab: 'tagihan',
@@ -269,6 +293,7 @@ export function PortalNotificationsPage({
       const todayDateStr = now.toISOString().slice(0, 10);
       const isPastTenAM = now.getHours() >= 10;
       const reminderTimeLabel = isPastTenAM ? 'Hari ini, 10:00' : 'Kemarin, 10:00';
+      const reminderDate = new Date(now.getFullYear(), now.getMonth(), isPastTenAM ? now.getDate() : now.getDate() - 1, 10, 0, 0, 0);
       const isOverdue = Boolean(activeBill?.overdue || pel.is_overdue || pel.status_pembayaran === 'OVERDUE');
 
       items.push({
@@ -278,6 +303,7 @@ export function PortalNotificationsPage({
         title: 'Pengingat Tagihan Belum Dibayar',
         desc: `Tagihan internet periode ${periodeLabel} (${hargaFormatted}) belum dibayar. Mohon segera melakukan pembayaran tagihan internet bulanan Anda.`,
         timestamp: reminderTimeLabel,
+        sortTs: reminderDate.getTime(),
         actionText: 'Bayar Sekarang',
         actionTab: 'pembayaran',
         actionSubTab: 'tagihan',
@@ -288,6 +314,12 @@ export function PortalNotificationsPage({
       const periodeLabel = pel.periode_tagihan
         ? (pel.periode_tagihan.includes('-') ? periodeTeks(pel.periode_tagihan) : pel.periode_tagihan)
         : 'bulan ini';
+      const latestPayTs = payments.length > 0
+        ? Math.max(...payments.map((inv) => parseSortTs(inv.payment?.date || inv.date || inv.issue_date)))
+        : 0;
+      const paidStatusTs = latestPayTs > 0
+        ? latestPayTs + 1000
+        : (pel.periode_tagihan && /^\d{4}-\d{2}$/.test(pel.periode_tagihan) ? parseSortTs(`${pel.periode_tagihan}-01`) : 0);
 
       items.push({
         id: `billing-paid-${pel.periode_tagihan || 'current'}`,
@@ -295,6 +327,7 @@ export function PortalNotificationsPage({
         title: 'Tagihan Lunas Terverifikasi',
         desc: `Iuran internet periode ${periodeLabel} sudah lunas dan aktif lancar.`,
         timestamp: 'Periode aktif',
+        sortTs: paidStatusTs,
         actionText: 'Lihat Detail',
         actionTab: 'pembayaran',
         actionSubTab: 'tagihan',
@@ -305,7 +338,8 @@ export function PortalNotificationsPage({
 
     // 2. Struk Riwayat Transaksi Pembayaran Berhasil
     payments.forEach((inv) => {
-      const timeStr = formatRelativeTime(inv.payment?.date || inv.issue_date);
+      const rawDate = inv.payment?.date || inv.date || inv.issue_date;
+      const timeStr = formatRelativeTime(rawDate);
       const periodeLabel = inv.billing_period ? periodeTeks(inv.billing_period) : (inv.number || 'Bulan Ini');
       const nominalStr = rupiah(inv.total);
       const metodeStr = inv.payment?.method_label || 'Lunas';
@@ -316,6 +350,7 @@ export function PortalNotificationsPage({
         title: `Pembayaran Berhasil: ${periodeLabel}`,
         desc: `Pembayaran iuran internet sebesar ${nominalStr} (${metodeStr}) telah berhasil diverifikasi dan tercatat lunas.`,
         timestamp: timeStr,
+        sortTs: parseSortTs(rawDate),
         actionText: 'Lihat Struk',
         actionTab: 'pembayaran',
         actionSubTab: 'riwayat',
@@ -326,7 +361,8 @@ export function PortalNotificationsPage({
 
     // 3. Tiket Kendala Pelanggan
     tickets.forEach((t) => {
-      const timeStr = formatRelativeTime(t.updated_at || t.created_at);
+      const rawTicketDate = t.updated_at || t.created_at;
+      const timeStr = formatRelativeTime(rawTicketDate);
       const isSelesai = t.status === 'SELESAI';
 
       let statusLabel = t.status || 'MENUNGGU';
@@ -347,6 +383,7 @@ export function PortalNotificationsPage({
         title: `Kendala: ${t.kategori || 'Gangguan'}`,
         desc: desc,
         timestamp: timeStr,
+        sortTs: parseSortTs(rawTicketDate),
         actionText: 'Lihat Tiket',
         actionTab: 'kendala',
         statusText: statusLabel,
@@ -354,7 +391,9 @@ export function PortalNotificationsPage({
       });
     });
 
-    return items.filter((item) => !deletedIds.includes(item.id));
+    return items
+      .filter((item) => !deletedIds.includes(item.id))
+      .sort((a, b) => (b.sortTs || 0) - (a.sortTs || 0));
   }, [isBelumBayar, pel, tickets, payments, billingData, deletedIds]);
 
   const handleMarkAllAsRead = () => {
