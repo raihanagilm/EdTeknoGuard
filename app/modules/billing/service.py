@@ -34,26 +34,37 @@ class BillingService:
         if kantor and kantor != "all":
             base_query = base_query.filter(Pelanggan.kantor == kantor)
 
-        # 1. Hitung Ringkasan KPI Kantor
-        total_pelanggan = base_query.count()
-        total_lunas = base_query.filter(Pelanggan.status_pembayaran == "LUNAS").count()
-        total_belum_bayar = base_query.filter(Pelanggan.status_pembayaran.in_(["BELUM_BAYAR", "OVERDUE", "ISOLIR"])).count()
-        total_overdue = base_query.filter(or_(Pelanggan.is_overdue == True, Pelanggan.status_pembayaran == "OVERDUE")).count()
-        total_prabayar = base_query.filter(Pelanggan.billing_mode == "prabayar").count()
-        total_pascabayar = base_query.filter(Pelanggan.billing_mode == "pascabayar").count()
-
-        sum_tunggakan = db.query(func.coalesce(func.sum(Pelanggan.total_tagihan), 0)).filter(
-            Pelanggan.is_active == True,
-            Pelanggan.status_pembayaran.in_(["BELUM_BAYAR", "OVERDUE", "ISOLIR"])
-        )
+        # 1. Hitung Ringkasan KPI Kantor dalam 1 query agregasi tunggal
+        kpi_q = db.query(
+            func.count(Pelanggan.id).label("total_pelanggan"),
+            func.sum(case((Pelanggan.status_pembayaran == "LUNAS", 1), else_=0)).label("total_lunas"),
+            func.sum(case((Pelanggan.status_pembayaran.in_(["BELUM_BAYAR", "OVERDUE", "ISOLIR"]), 1), else_=0)).label("total_belum_bayar"),
+            func.sum(case((or_(Pelanggan.is_overdue == True, Pelanggan.status_pembayaran == "OVERDUE"), 1), else_=0)).label("total_overdue"),
+            func.sum(case((Pelanggan.billing_mode == "prabayar", 1), else_=0)).label("total_prabayar"),
+            func.sum(case((Pelanggan.billing_mode == "pascabayar", 1), else_=0)).label("total_pascabayar"),
+            func.coalesce(
+                func.sum(
+                    case(
+                        (Pelanggan.status_pembayaran.in_(["BELUM_BAYAR", "OVERDUE", "ISOLIR"]), func.coalesce(Pelanggan.total_tagihan, 0)),
+                        else_=0,
+                    )
+                ),
+                0,
+            ).label("total_nominal_tunggakan"),
+            func.max(Pelanggan.last_billing_sync).label("latest_sync"),
+        ).filter(Pelanggan.is_active == True)
         if kantor and kantor != "all":
-            sum_tunggakan = sum_tunggakan.filter(Pelanggan.kantor == kantor)
-        total_nominal_tunggakan = float(sum_tunggakan.scalar() or 0.0)
+            kpi_q = kpi_q.filter(Pelanggan.kantor == kantor)
 
-        max_sync = db.query(func.max(Pelanggan.last_billing_sync)).filter(Pelanggan.is_active == True)
-        if kantor and kantor != "all":
-            max_sync = max_sync.filter(Pelanggan.kantor == kantor)
-        latest_sync_dt = max_sync.scalar()
+        kpi_row = kpi_q.first()
+        total_pelanggan = int((kpi_row[0] if kpi_row else 0) or 0)
+        total_lunas = int((kpi_row[1] if kpi_row else 0) or 0)
+        total_belum_bayar = int((kpi_row[2] if kpi_row else 0) or 0)
+        total_overdue = int((kpi_row[3] if kpi_row else 0) or 0)
+        total_prabayar = int((kpi_row[4] if kpi_row else 0) or 0)
+        total_pascabayar = int((kpi_row[5] if kpi_row else 0) or 0)
+        total_nominal_tunggakan = float((kpi_row[6] if kpi_row else 0.0) or 0.0)
+        latest_sync_dt = kpi_row[7] if kpi_row else None
         latest_sync_str = latest_sync_dt.strftime("%d/%m/%Y %H:%M:%S") if latest_sync_dt else "-"
 
         # 2. Filter Pencarian

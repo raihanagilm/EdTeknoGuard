@@ -49,12 +49,11 @@ def get_portal_db(request: Request = None):
     
     target_kantor = None
     if request:
-        # Prioritas 1: Sesi pelanggan TeknoCust
-        cust_cookie = request.cookies.get("edtekno_pelanggan_session")
-        if cust_cookie:
+        # Prioritas 1: Sesi pelanggan TeknoCust (cached per-request di scope)
+        if request.cookies.get("edtekno_pelanggan_session"):
             try:
-                from app.portal.core.security import verify_customer_session_token
-                c_data = verify_customer_session_token(cust_cookie)
+                from app.portal.core.security import get_current_customer_optional
+                c_data = get_current_customer_optional(request)
                 if c_data and c_data.get("kantor"):
                     target_kantor = c_data.get("kantor").lower().strip()
             except Exception:
@@ -99,11 +98,10 @@ def get_db(request: Request = None):
         
         # 1. Jika request berasal dari portal pelanggan, prioritaskan mutlak sesi pelanggan
         if is_portal:
-            cust_cookie = request.cookies.get("edtekno_pelanggan_session")
-            if cust_cookie:
+            if request.cookies.get("edtekno_pelanggan_session"):
                 try:
-                    from app.portal.core.security import verify_customer_session_token
-                    c_data = verify_customer_session_token(cust_cookie)
+                    from app.portal.core.security import get_current_customer_optional
+                    c_data = get_current_customer_optional(request)
                     if c_data and c_data.get("kantor"):
                         active_kantor = c_data.get("kantor").lower().strip()
                 except Exception:
@@ -121,11 +119,10 @@ def get_db(request: Request = None):
 
         # 3. Cek sesi portal pelanggan (TeknoCust) sebagai fallback jika bukan portal
         if not active_kantor or active_kantor.lower() in ["master", "global", "all"]:
-            cust_cookie = request.cookies.get("edtekno_pelanggan_session")
-            if cust_cookie:
+            if request.cookies.get("edtekno_pelanggan_session"):
                 try:
-                    from app.portal.core.security import verify_customer_session_token
-                    c_data = verify_customer_session_token(cust_cookie)
+                    from app.portal.core.security import get_current_customer_optional
+                    c_data = get_current_customer_optional(request)
                     if c_data and c_data.get("kantor"):
                         active_kantor = c_data.get("kantor").lower().strip()
                 except Exception:

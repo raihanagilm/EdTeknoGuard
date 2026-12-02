@@ -3,8 +3,11 @@ PortalCustomerService - Layer Service Terpusat untuk Operasional Pelanggan Porta
 Mematuhi Protokol P2-02 (vibe-coding-guardrails):
 Memisahkan kueri database (SQL/ORM) dari layer Route/Controller ke Service/Repository.
 """
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import logging
+import threading
+import time
 from typing import Optional, List, Tuple, Dict, Any
 from sqlalchemy.orm import Session
 from app.db.models import Pelanggan, SystemSetting, LogPerformaONT
@@ -12,6 +15,45 @@ from app.core.tenant_database import TenantDatabaseManager
 from app.core.security import get_all_kantor_codes
 
 logger = logging.getLogger("portal_customer_service")
+
+_CUST_ID_KANTOR_CACHE: Dict[str, Tuple[float, str]] = {}
+_CUST_ID_KANTOR_LOCK = threading.Lock()
+_CUST_ID_KANTOR_TTL_SECONDS = 600.0
+_MAX_CUST_ID_CACHE_ENTRIES = 5000
+
+
+def _get_cached_kantor_for_cust_id(id_pel: str) -> Optional[str]:
+    if not id_pel:
+        return None
+    now = time.monotonic()
+    with _CUST_ID_KANTOR_LOCK:
+        hit = _CUST_ID_KANTOR_CACHE.get(id_pel)
+        if hit and (now - hit[0]) < _CUST_ID_KANTOR_TTL_SECONDS:
+            return hit[1]
+        if hit:
+            _CUST_ID_KANTOR_CACHE.pop(id_pel, None)
+    return None
+
+
+def _set_cached_kantor_for_cust_id(id_pel: str, kantor_kode: Optional[str]) -> None:
+    k_clean = (kantor_kode or "").strip().lower()
+    if not id_pel or not k_clean:
+        return
+    now = time.monotonic()
+    with _CUST_ID_KANTOR_LOCK:
+        _CUST_ID_KANTOR_CACHE[id_pel] = (now, k_clean)
+        if len(_CUST_ID_KANTOR_CACHE) > _MAX_CUST_ID_CACHE_ENTRIES:
+            cutoff = now - _CUST_ID_KANTOR_TTL_SECONDS
+            for k, (ts, _) in list(_CUST_ID_KANTOR_CACHE.items()):
+                if ts < cutoff:
+                    _CUST_ID_KANTOR_CACHE.pop(k, None)
+
+
+def invalidate_customer_kantor_cache() -> None:
+    """Membersihkan cache routing id_pelanggan -> kantor."""
+    with _CUST_ID_KANTOR_LOCK:
+        _CUST_ID_KANTOR_CACHE.clear()
+
 
 class PortalCustomerService:
 
@@ -25,7 +67,8 @@ class PortalCustomerService:
         Mencari data pelanggan dengan mekanisme multi-tenant lookup:
         1. Cek pada session `db` yang diberikan
         2. Cek pada tenant session sesuai `hint_kantor` jika ada
-        3. Fallback scan ke seluruh database tenant kantor
+        3. Cek cache routing in-memory TTL (id_pelanggan -> kantor)
+        4. Fallback scan paralel lintas database tenant kantor (menutup session worker di dalam worker)
         Mengembalikan tuple: (Pelanggan, TargetSession).
         """
         if not id_pel:
@@ -34,27 +77,83 @@ class PortalCustomerService:
         if db:
             pelanggan = db.query(Pelanggan).filter(Pelanggan.id_pelanggan == id_pel).first()
             if pelanggan:
+                _set_cached_kantor_for_cust_id(id_pel, getattr(pelanggan, "kantor", None) or hint_kantor)
                 return pelanggan, db
 
-        if hint_kantor:
+        tried_kantors = set()
+        hint_clean = (hint_kantor or "").strip().lower()
+        if hint_clean:
+            tried_kantors.add(hint_clean)
+            t_db = None
             try:
-                t_db = TenantDatabaseManager.get_tenant_session(hint_kantor)
+                t_db = TenantDatabaseManager.get_tenant_session(hint_clean)
                 pelanggan = t_db.query(Pelanggan).filter(Pelanggan.id_pelanggan == id_pel).first()
                 if pelanggan:
+                    _set_cached_kantor_for_cust_id(id_pel, getattr(pelanggan, "kantor", None) or hint_clean)
                     return pelanggan, t_db
                 t_db.close()
             except Exception as e:
-                logger.debug(f"Gagal kueri tenant hint {hint_kantor}: {e}")
+                if t_db is not None:
+                    t_db.close()
+                logger.debug(f"Gagal kueri tenant hint {hint_clean}: {e}")
 
-        for k_code in get_all_kantor_codes():
+        cached_kantor = _get_cached_kantor_for_cust_id(id_pel)
+        if cached_kantor and cached_kantor not in tried_kantors:
+            tried_kantors.add(cached_kantor)
+            c_db = None
+            try:
+                c_db = TenantDatabaseManager.get_tenant_session(cached_kantor)
+                pelanggan = c_db.query(Pelanggan).filter(Pelanggan.id_pelanggan == id_pel).first()
+                if pelanggan:
+                    _set_cached_kantor_for_cust_id(id_pel, getattr(pelanggan, "kantor", None) or cached_kantor)
+                    return pelanggan, c_db
+                c_db.close()
+            except Exception as e:
+                if c_db is not None:
+                    c_db.close()
+                logger.debug(f"Gagal kueri tenant cache {cached_kantor}: {e}")
+
+        remaining_kantors = [k for k in get_all_kantor_codes() if k and k not in tried_kantors]
+        if not remaining_kantors:
+            return None, None
+
+        def _probe_cust_id(k_code: str) -> Optional[str]:
+            k_db = None
             try:
                 k_db = TenantDatabaseManager.get_tenant_session(k_code)
+                row = k_db.query(Pelanggan.id_pelanggan).filter(Pelanggan.id_pelanggan == id_pel).first()
+                return k_code if row else None
+            except Exception as e:
+                logger.debug(f"Gagal kueri tenant {k_code}: {e}")
+                return None
+            finally:
+                if k_db is not None:
+                    k_db.close()
+
+        winning_kantor: Optional[str] = None
+        if len(remaining_kantors) == 1:
+            winning_kantor = _probe_cust_id(remaining_kantors[0])
+        else:
+            with ThreadPoolExecutor(max_workers=min(8, len(remaining_kantors))) as executor:
+                futures = [executor.submit(_probe_cust_id, k) for k in remaining_kantors]
+                for fut in as_completed(futures):
+                    res_k = fut.result()
+                    if res_k and not winning_kantor:
+                        winning_kantor = res_k
+
+        if winning_kantor:
+            k_db = None
+            try:
+                k_db = TenantDatabaseManager.get_tenant_session(winning_kantor)
                 p_found = k_db.query(Pelanggan).filter(Pelanggan.id_pelanggan == id_pel).first()
                 if p_found:
+                    _set_cached_kantor_for_cust_id(id_pel, getattr(p_found, "kantor", None) or winning_kantor)
                     return p_found, k_db
                 k_db.close()
             except Exception as e:
-                logger.debug(f"Gagal kueri tenant {k_code}: {e}")
+                if k_db is not None:
+                    k_db.close()
+                logger.debug(f"Gagal buka session tenant pemenang {winning_kantor}: {e}")
 
         return None, None
 

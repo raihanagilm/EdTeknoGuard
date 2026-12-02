@@ -90,9 +90,18 @@ class NotificationService:
                     "kantor": first_t.kantor or kantor or "all"
                 })
         else:
+            ticket_cust_ids = list({t.id_pelanggan for t in unread_tickets if t.id_pelanggan})
+            cust_name_map = {}
+            if ticket_cust_ids:
+                cust_rows = (
+                    db.query(Pelanggan.id_pelanggan, Pelanggan.nama)
+                    .filter(Pelanggan.id_pelanggan.in_(ticket_cust_ids))
+                    .all()
+                )
+                cust_name_map = {r[0]: r[1] for r in cust_rows}
+
             for t in unread_tickets:
-                c = db.query(Pelanggan).filter(Pelanggan.id_pelanggan == t.id_pelanggan).first()
-                c_name = c.nama if c else t.id_pelanggan
+                c_name = cust_name_map.get(t.id_pelanggan) or t.id_pelanggan
                 t_k_label = (t.kantor or kantor or "SEMUA").upper()
                 items_list.append({
                     "id": f"tiket_{t.id}",
@@ -116,15 +125,23 @@ class NotificationService:
         # Khusus Teknisi Lapangan dan Super Admin (Admin kantor tidak dibebani alarm redaman teknis)
         # -------------------------------------------------------------
         if user_role in ["super admin", "teknisi"]:
-            # Ambil log pembacaan terakhir masing-masing pelanggan (persisten sesuai hasil scan terakhir)
+            # Ambil log pembacaan terakhir masing-masing pelanggan via PK max_id agar indeks id_log dipakai penuh
             sub_latest = db.query(
                 LogPerformaONT.id_pelanggan,
-                func.max(LogPerformaONT.waktu_cek).label("max_waktu")
+                func.max(LogPerformaONT.id).label("max_id")
             ).group_by(LogPerformaONT.id_pelanggan).subquery()
 
-            ont_logs_query = db.query(LogPerformaONT, Pelanggan).join(
+            ont_logs_query = db.query(
+                LogPerformaONT.id_log,
+                LogPerformaONT.status_koneksi,
+                LogPerformaONT.rx_power,
+                LogPerformaONT.waktu_cek,
+                Pelanggan.id_pelanggan,
+                Pelanggan.nama,
+                Pelanggan.kantor
+            ).join(
                 sub_latest,
-                (LogPerformaONT.id_pelanggan == sub_latest.c.id_pelanggan) & (LogPerformaONT.waktu_cek == sub_latest.c.max_waktu)
+                LogPerformaONT.id == sub_latest.c.max_id
             ).join(
                 Pelanggan,
                 LogPerformaONT.id_pelanggan == Pelanggan.id_pelanggan
@@ -145,9 +162,8 @@ class NotificationService:
             critical_items = []
             warning_items = []
 
-            for log_entry, cust in problem_logs:
-                ref_key = f"log_{log_entry.id}"
-                status_conn = log_entry.status_koneksi
+            for log_id, status_conn, rx_power, waktu_cek, cust_id, cust_nama, cust_kantor in problem_logs:
+                ref_key = f"log_{log_id}"
                 is_critical = (status_conn == "CRITICAL")
                 is_los = (status_conn == "LOS")
                 is_emergency = is_critical or is_los
@@ -156,20 +172,19 @@ class NotificationService:
                 if ref_key in read_ref_ids:
                     continue
 
-                status_label = "Sinyal Terputus" if is_los else ("Redaman Kritis" if is_critical else "Redaman Waspada")
                 badge_label = "TERPUTUS" if is_los else ("KRITIS" if is_critical else "WASPADA")
-                k_label = (cust.kantor or kantor or "SEMUA").upper()
+                k_label = (cust_kantor or kantor or "SEMUA").upper()
                 if is_los:
                     notif_title = f"[SINYAL TERPUTUS] Kantor: {k_label}"
-                    notif_msg = f"{cust.nama}: Modem LOS (terputus). Segera cek kabel fisik."
+                    notif_msg = f"{cust_nama}: Modem LOS (terputus). Segera cek kabel fisik."
                 elif is_critical:
                     notif_title = f"[REDAMAN KRITIS] Kantor: {k_label}"
-                    rx_str = f"{log_entry.rx_power} dBm" if log_entry.rx_power is not None else "N/A"
-                    notif_msg = f"{cust.nama}: Redaman kritis ({rx_str} <= -27.0 dBm). Segera cek redaman."
+                    rx_str = f"{rx_power} dBm" if rx_power is not None else "N/A"
+                    notif_msg = f"{cust_nama}: Redaman kritis ({rx_str} <= -27.0 dBm). Segera cek redaman."
                 else:
                     notif_title = f"[REDAMAN WASPADA] Kantor: {k_label}"
-                    rx_str = f"{log_entry.rx_power} dBm" if log_entry.rx_power is not None else "N/A"
-                    notif_msg = f"{cust.nama}: Redaman waspada ({rx_str})."
+                    rx_str = f"{rx_power} dBm" if rx_power is not None else "N/A"
+                    notif_msg = f"{cust_nama}: Redaman waspada ({rx_str})."
 
                 item_data = {
                     "id": ref_key,
@@ -178,16 +193,16 @@ class NotificationService:
                     "title": notif_title,
                     "message": notif_msg,
                     "target_tab": "pelanggan",
-                    "target_kantor": cust.kantor or kantor or "all",
-                    "target_filter": cust.id_pelanggan,
+                    "target_kantor": cust_kantor or kantor or "all",
+                    "target_filter": cust_id,
                     "target_status": status_conn,
                     "level": "los" if is_los else ("critical" if is_critical else "warning"),
                     "badge": badge_label,
-                    "time": log_entry.waktu_cek.strftime("%H:%M") if log_entry.waktu_cek else "",
-                    "kantor": cust.kantor or kantor or "all",
-                    "id_pelanggan": cust.id_pelanggan,
-                    "nama_pelanggan": cust.nama,
-                    "rx_power": float(log_entry.rx_power) if log_entry.rx_power is not None else None,
+                    "time": waktu_cek.strftime("%H:%M") if waktu_cek else "",
+                    "kantor": cust_kantor or kantor or "all",
+                    "id_pelanggan": cust_id,
+                    "nama_pelanggan": cust_nama,
+                    "rx_power": float(rx_power) if rx_power is not None else None,
                     "status_koneksi": status_conn,
                     "is_critical": is_emergency
                 }

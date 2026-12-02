@@ -5,7 +5,7 @@ from typing import List, Optional, Dict, Any, Tuple
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
 
-from app.core.security import get_password_hash, get_all_kantor_codes, parse_allowed_kantor
+from app.core.security import get_password_hash, get_all_kantor_codes, parse_allowed_kantor, invalidate_kantor_codes_cache
 from app.db.models import User, Kantor, Pelanggan, UserKantor
 from app.modules.activity_logs.service import ActivityLogService
 
@@ -104,6 +104,7 @@ class UsersService:
         db.add(new_kantor)
         db.commit()
         db.refresh(new_kantor)
+        invalidate_kantor_codes_cache()
 
         # Inisialisasi database tenant fisik
         try:
@@ -193,6 +194,7 @@ class UsersService:
                 pass
 
         db.commit()
+        invalidate_kantor_codes_cache()
 
         if old_kode != new_kode:
             try:
@@ -285,6 +287,7 @@ class UsersService:
         deleted_kode = kantor.kode
         db.delete(kantor)
         db.commit()
+        invalidate_kantor_codes_cache()
 
         try:
             from app.core.tenant_database import TenantDatabaseManager

@@ -1,6 +1,6 @@
 import logging
 from typing import List, Optional
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Body
 from sqlalchemy.orm import Session
 
 from app.core.database import get_master_db
@@ -24,12 +24,10 @@ async def get_kantors_json(request: Request, db: Session = Depends(get_master_db
 
 
 @router.post("/api/kantor/add")
-async def add_kantor_json(request: Request, db: Session = Depends(get_master_db)):
+def add_kantor_json(request: Request, data: Optional[dict] = Body(default=None), db: Session = Depends(get_master_db)):
     """Menambahkan kantor wilayah baru lengkap dengan setting router MikroTik (Khusus Super Admin)"""
     user_session = require_super_admin(request)
-    try:
-        data = await request.json()
-    except Exception:
+    if not isinstance(data, dict):
         return {"status": "error", "message": "Payload JSON tidak valid."}
 
     client_ip = request.client.host if request.client else "unknown"
@@ -60,12 +58,10 @@ async def add_kantor_json(request: Request, db: Session = Depends(get_master_db)
 
 
 @router.post("/api/kantor/edit/{kantor_id}")
-async def edit_kantor_json(request: Request, kantor_id: int, db: Session = Depends(get_master_db)):
+def edit_kantor_json(request: Request, kantor_id: int, data: Optional[dict] = Body(default=None), db: Session = Depends(get_master_db)):
     """Mengubah data kantor wilayah & setting router MikroTik (Khusus Super Admin)"""
     user_session = require_super_admin(request)
-    try:
-        data = await request.json()
-    except Exception:
+    if not isinstance(data, dict):
         return {"status": "error", "message": "Payload JSON tidak valid."}
 
     client_ip = request.client.host if request.client else "unknown"
@@ -96,7 +92,7 @@ async def edit_kantor_json(request: Request, kantor_id: int, db: Session = Depen
 
 
 @router.post("/api/kantor/delete/{kantor_id}")
-async def delete_kantor_json(request: Request, kantor_id: int, db: Session = Depends(get_master_db)):
+def delete_kantor_json(request: Request, kantor_id: int, db: Session = Depends(get_master_db)):
     """Menghapus kantor wilayah (Khusus Super Admin)"""
     user_session = require_super_admin(request)
     client_ip = request.client.host if request.client else "unknown"
@@ -118,7 +114,7 @@ async def delete_kantor_json(request: Request, kantor_id: int, db: Session = Dep
 
 
 @router.post("/api/kantor/sync/{kantor_id}")
-async def sync_kantor_mikrotik_json(request: Request, kantor_id: int, db: Session = Depends(get_master_db)):
+def sync_kantor_mikrotik_json(request: Request, kantor_id: int, db: Session = Depends(get_master_db)):
     """Memicu penarikan data pelanggan langsung (on-demand) dari router MikroTik kantor terkait"""
     user_session = require_admin(request)
     kantor = db.query(Kantor).filter(Kantor.id == kantor_id).first()

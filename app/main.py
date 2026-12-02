@@ -9,9 +9,10 @@ if str(ROOT_DIR) not in sys.path:
 from typing import Optional
 from contextlib import asynccontextmanager
 import logging
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, BackgroundTasks, Body
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse, JSONResponse, FileResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -50,13 +51,12 @@ app = FastAPI(
 )
 
 from app.middleware import (
-    SlidingSessionMiddleware,
     SecurityHeadersMiddleware,
     LoginRateLimitMiddleware
 )
+app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(LoginRateLimitMiddleware, max_attempts=10, window_seconds=60)
-app.add_middleware(SlidingSessionMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
@@ -91,6 +91,18 @@ async def generic_exception_handler(request: Request, exc: Exception):
 
 @app.middleware("http")
 async def inject_current_user_middleware(request: Request, call_next):
+    req_path = request.url.path
+    if (
+        req_path.startswith("/assets/")
+        or req_path.startswith("/mascots/")
+        or req_path.startswith("/static/")
+        or req_path in (
+            "/frame-36.png", "/favicon.svg", "/favicon.png", "/icons.svg",
+            "/tekno-indo-logo.png", "/tekno_indo_logo.png", "/teknocust-mascot.png"
+        )
+    ):
+        return await call_next(request)
+
     from app.core.security import (
         get_current_user_optional,
         get_active_kantor,
@@ -105,13 +117,12 @@ async def inject_current_user_middleware(request: Request, call_next):
         request.state.allowed_kantor = get_user_allowed_kantor(current_user)
         request.state.active_kantor = get_active_kantor(request, current_user)
     else:
-        # Periksa apakah ada sesi portal pelanggan (TeknoCust)
+        # Periksa apakah ada sesi portal pelanggan (TeknoCust) melalui cache per-request
         cust_kantor = None
-        cust_cookie = request.cookies.get("edtekno_pelanggan_session")
-        if cust_cookie:
+        if request.cookies.get("edtekno_pelanggan_session"):
             try:
-                from app.portal.core.security import verify_customer_session_token
-                c_data = verify_customer_session_token(cust_cookie)
+                from app.portal.core.security import get_current_customer_optional
+                c_data = get_current_customer_optional(request)
                 if c_data and c_data.get("kantor"):
                     cust_kantor = c_data.get("kantor")
             except Exception:
@@ -189,20 +200,42 @@ async def switch_kantor(request: Request, kantor: str = "cabang"):
         
     return response
 
+class CachedStaticFiles(StaticFiles):
+    """StaticFiles dengan header Cache-Control eksplisit untuk aset statis dan ber-hash."""
+
+    def __init__(self, *args, cache_control: str = "public, max-age=86400", **kwargs):
+        self.cache_control = cache_control
+        super().__init__(*args, **kwargs)
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code in (200, 304):
+            response.headers["Cache-Control"] = self.cache_control
+        return response
+
+
 # Mount Static Files (Uploads, Profil Pelanggan, Aset Statis) & Frontend dist
 static_dir = Path("static")
 static_dir.mkdir(parents=True, exist_ok=True)
 (static_dir / "uploads" / "profil").mkdir(parents=True, exist_ok=True)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount("/static", CachedStaticFiles(directory="static", cache_control="public, max-age=86400"), name="static")
 
 frontend_dist = Path("frontend/dist")
 if frontend_dist.exists() and (frontend_dist / "assets").exists():
-    app.mount("/assets", StaticFiles(directory=str(frontend_dist / "assets")), name="frontend_assets")
+    app.mount(
+        "/assets",
+        CachedStaticFiles(directory=str(frontend_dist / "assets"), cache_control="public, max-age=31536000, immutable"),
+        name="frontend_assets"
+    )
 
 # Mount folder /mascots untuk maskot SVG interaktif Portal Pelanggan
 mascots_dir = (frontend_dist / "mascots") if (frontend_dist / "mascots").exists() else Path("frontend/public/mascots")
 if mascots_dir.exists():
-    app.mount("/mascots", StaticFiles(directory=str(mascots_dir)), name="frontend_mascots")
+    app.mount(
+        "/mascots",
+        CachedStaticFiles(directory=str(mascots_dir), cache_control="public, max-age=86400"),
+        name="frontend_mascots"
+    )
 
 # Sajikan file root frontend/dist (seperti frame-36.png, favicon.svg, icons.svg, logo)
 @app.get("/frame-36.png")
@@ -222,7 +255,7 @@ def serve_frontend_dist_root_files(request: Request):
         if not target.exists() and filename == "tekno_indo_logo.png":
             target = Path("frontend/public/tekno-indo-logo.png")
     if target.exists() and target.is_file():
-        return FileResponse(str(target))
+        return FileResponse(str(target), headers={"Cache-Control": "public, max-age=86400"})
     return JSONResponse(status_code=404, content={"detail": f"{filename} not found"})
 
 # Registrasi Router via Gerbang Rute routes/api.py
@@ -300,6 +333,8 @@ async def get_kantor_list_alias(request: Request):
             for k_code, k_name, k_desc in default_items:
                 db.add(Kantor(kode=k_code, nama=k_name, alamat=k_desc))
             db.commit()
+            from app.core.security import invalidate_kantor_codes_cache
+            invalidate_kantor_codes_cache()
             kantors = db.query(Kantor).order_by(Kantor.id.asc()).all()
         return {
             "status": "success",
@@ -401,16 +436,38 @@ def get_current_user_profile(request: Request):
     finally:
         db.close()
 
+def _send_admin_web_login_fcm(fcm_token: str, username: str) -> None:
+    """Kirim push notifikasi keamanan login admin di background agar respons login instan."""
+    if not fcm_token:
+        return
+    try:
+        from app.services.fcm_service import send_push_notification
+        send_push_notification(
+            tokens=[fcm_token],
+            title="Aktivitas Login TeknoGuard",
+            body=f"Akun Anda ({username}) baru saja masuk melalui Web Browser (Chrome/Windows).",
+            data={"type": "security_login", "platform": "WEB"},
+            channel_id="tekno_emergency_v3_channel",
+            sound="default"
+        )
+    except Exception as fcm_err:
+        logging.getLogger("auth").warning(f"FCM: Gagal mengirimkan push notifikasi web login admin: {fcm_err}")
+
+
 @app.post("/api/auth/login")
-async def api_auth_login(request: Request):
+def api_auth_login(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    body: Optional[dict] = Body(default=None)
+):
     from app.core.database import SessionLocal
     from app.modules.auth.service import AuthService
     from app.modules.activity_logs.service import ActivityLogService
     from app.core.security import SESSION_COOKIE_NAME, MAX_SESSION_AGE
     from fastapi.responses import JSONResponse
     
-    body = await request.json()
-    username = body.get("username", "").strip()
+    body = body or {}
+    username = str(body.get("username") or "").strip()
     password = body.get("password", "")
     remember_me = body.get("remember_me", True)
     platform = str(body.get("platform") or "WEB").upper().strip()
@@ -449,22 +506,13 @@ async def api_auth_login(request: Request):
             keterangan=f"Login berhasil melalui antarmuka TeknoGuard [Platform: {platform}]"
         )
 
-        # Notifikasi Keamanan ke HP Android jika login admin dilakukan dari Web Browser (Chrome/Edge)
-        if platform == "WEB":
-            try:
-                from app.services.fcm_service import send_push_notification
-                # Kirim push alert ke perangkat Android admin yang bersangkutan jika token FCM terdaftar
-                if getattr(user, "fcm_token", None) and str(user.fcm_token).strip():
-                    send_push_notification(
-                        tokens=[str(user.fcm_token).strip()],
-                        title="Aktivitas Login TeknoGuard",
-                        body=f"Akun Anda ({user.username}) baru saja masuk melalui Web Browser (Chrome/Windows).",
-                        data={"type": "security_login", "platform": "WEB"},
-                        channel_id="tekno_emergency_v3_channel",
-                        sound="default"
-                    )
-            except Exception as fcm_err:
-                logging.getLogger("auth").warning(f"FCM: Gagal mengirimkan push notifikasi web login admin: {fcm_err}")
+        # Notifikasi Keamanan ke HP Android jika login admin dilakukan dari Web Browser (Chrome/Edge) secara non-blocking
+        if platform == "WEB" and getattr(user, "fcm_token", None) and str(user.fcm_token).strip():
+            background_tasks.add_task(
+                _send_admin_web_login_fcm,
+                str(user.fcm_token).strip(),
+                user.username
+            )
         
         response = JSONResponse(
             content={

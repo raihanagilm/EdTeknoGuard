@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Request, Depends
+from typing import Optional
+from fastapi import APIRouter, Request, Depends, Body
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -104,13 +105,17 @@ def portal_wifi_get(request: Request, db: Session = Depends(get_portal_db)):
 
 
 @router.post("/ganti")
-async def portal_wifi_change(request: Request, db: Session = Depends(get_portal_db)):
+def portal_wifi_change(
+    request: Request,
+    body: Optional[dict] = Body(default=None),
+    db: Session = Depends(get_portal_db)
+):
     cust = get_current_customer_optional(request)
     if not cust:
         return JSONResponse(status_code=401, content={"authenticated": False})
         
-    body = await request.json()
-    nama_wifi = body.get("nama_wifi", "").strip()
+    body = body or {}
+    nama_wifi = str(body.get("nama_wifi") or "").strip()
     password_wifi = body.get("password_wifi", "").strip()
     konfirmasi = body.get("konfirmasi_password", "").strip()
     
@@ -293,7 +298,11 @@ def portal_scan_connected_devices(request: Request, db: Session = Depends(get_po
 
 
 @router.post("/perangkat-terhubung/toggle-block")
-async def portal_toggle_block_device(request: Request, db: Session = Depends(get_portal_db)):
+def portal_toggle_block_device(
+    request: Request,
+    body: Optional[dict] = Body(default=None),
+    db: Session = Depends(get_portal_db)
+):
     """
     Blokir atau Buka Blokir (Unblock) perangkat WiFi/LAN yang terhubung ke modem.
     """
@@ -302,8 +311,8 @@ async def portal_toggle_block_device(request: Request, db: Session = Depends(get
         return JSONResponse(status_code=401, content={"ok": False, "message": "Belum login"})
 
     id_pel = cust.get("id_pelanggan")
-    body = await request.json()
-    mac = body.get("mac_address", "").strip()
+    body = body or {}
+    mac = str(body.get("mac_address") or "").strip()
     block = body.get("block", None)
 
     if not mac:

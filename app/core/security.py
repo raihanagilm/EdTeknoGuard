@@ -1,7 +1,9 @@
 import ipaddress
 import json
 import re
-from typing import Optional, Dict, Any, List
+import threading
+import time
+from typing import Optional, Dict, Any, List, Tuple
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from fastapi import Request, HTTPException, status
 from fastapi.responses import RedirectResponse
@@ -77,6 +79,17 @@ def is_https_request(request: Request) -> bool:
     scheme = getattr(getattr(request, "url", None), "scheme", "")
     return str(scheme).lower() == "https"
 
+_KANTOR_CODES_CACHE: Dict[bool, Tuple[float, Tuple[str, ...]]] = {}
+_KANTOR_CODES_LOCK = threading.Lock()
+_KANTOR_CACHE_TTL_SECONDS = 60.0
+
+
+def invalidate_kantor_codes_cache() -> None:
+    """Membersihkan cache kode kantor saat ada perubahan data kantor."""
+    with _KANTOR_CODES_LOCK:
+        _KANTOR_CODES_CACHE.clear()
+
+
 def get_all_kantor_codes(db=None, active_only: bool = True) -> List[str]:
     """Mengambil seluruh kode kantor aktif secara dinamis dari tabel master `kantors` di database."""
     if db is not None:
@@ -89,6 +102,12 @@ def get_all_kantor_codes(db=None, active_only: bool = True) -> List[str]:
         except Exception:
             return []
     else:
+        now = time.monotonic()
+        with _KANTOR_CODES_LOCK:
+            cached = _KANTOR_CODES_CACHE.get(active_only)
+            if cached and (now - cached[0]) < _KANTOR_CACHE_TTL_SECONDS:
+                return list(cached[1])
+
         try:
             from app.core.database import SessionLocal
             from app.db.models import Kantor
@@ -97,7 +116,10 @@ def get_all_kantor_codes(db=None, active_only: bool = True) -> List[str]:
                 q = session.query(Kantor.nama)
                 if active_only:
                     q = q.filter(Kantor.is_active == True)
-                return [k[0].lower().strip() for k in q.order_by(Kantor.id_kantor.asc()).all() if k[0]]
+                codes = [k[0].lower().strip() for k in q.order_by(Kantor.id_kantor.asc()).all() if k[0]]
+                with _KANTOR_CODES_LOCK:
+                    _KANTOR_CODES_CACHE[active_only] = (time.monotonic(), tuple(codes))
+                return codes
             finally:
                 session.close()
         except Exception:
@@ -278,16 +300,20 @@ def get_active_kantor(request: Request, user: Optional[Dict[str, Any]]) -> str:
     return allowed[0] if allowed else (all_k[0] if all_k else "")
 
 def get_current_user_optional(request: Request) -> Optional[Dict[str, Any]]:
+    scope = getattr(request, "scope", None)
+    if isinstance(scope, dict) and "_edtekno_resolved_user" in scope:
+        return scope["_edtekno_resolved_user"]
+
     token = request.cookies.get(SESSION_COOKIE_NAME)
     if not token:
         auth_header = request.headers.get("Authorization", "")
         if auth_header.startswith("Bearer "):
             token = auth_header.split(" ", 1)[1]
 
-    if not token:
-        return None
-
-    return verify_session_token(token)
+    result = verify_session_token(token) if token else None
+    if isinstance(scope, dict):
+        scope["_edtekno_resolved_user"] = result
+    return result
 
 def require_admin(request: Request) -> Dict[str, Any]:
     user = get_current_user_optional(request)

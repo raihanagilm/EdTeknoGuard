@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Request, Depends, BackgroundTasks
+from typing import Optional
+from fastapi import APIRouter, Request, Depends, BackgroundTasks, Body
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
@@ -114,13 +115,14 @@ def _send_web_login_security_fcm(cust_id: str, cust_kantor: str | None) -> None:
 
 
 @router.post("/login")
-async def portal_auth_login(
+def portal_auth_login(
     request: Request,
     background_tasks: BackgroundTasks,
+    body: Optional[dict] = Body(default=None),
     db: Session = Depends(get_portal_db)
 ):
-    body = await request.json()
-    identifier = body.get("identifier", "").strip()
+    body = body or {}
+    identifier = str(body.get("identifier") or "").strip()
     password = body.get("password", "").strip()
     remember_me = body.get("remember_me", True)
     platform = str(body.get("platform") or "WEB").upper().strip()
@@ -275,7 +277,11 @@ async def portal_auth_logout(request: Request, db: Session = Depends(get_portal_
 
 
 @router.post("/minta-reset-password")
-async def portal_auth_minta_reset_password(request: Request, db: Session = Depends(get_portal_db)):
+def portal_auth_minta_reset_password(
+    request: Request,
+    body: Optional[dict] = Body(default=None),
+    db: Session = Depends(get_portal_db)
+):
     """
     Pelanggan memasukkan Nomor WhatsApp terdaftar untuk meminta reset kata sandi:
     1. Sistem mencari nomor WA pelanggan secara internal di database multi-tenant.
@@ -288,8 +294,8 @@ async def portal_auth_minta_reset_password(request: Request, db: Session = Depen
     from app.portal.modules.tickets.service import KendalaService
     from app.db.models import TiketKendala
 
-    body = await request.json()
-    no_hp_input = (body.get("no_hp") or "").strip()
+    body = body or {}
+    no_hp_input = str(body.get("no_hp") or "").strip()
     if not no_hp_input:
         return JSONResponse(status_code=400, content={"ok": False, "message": "Mohon masukkan Nomor WhatsApp terdaftar Anda!"})
 

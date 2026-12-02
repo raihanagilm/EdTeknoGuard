@@ -44,6 +44,7 @@ services:
       - DB_NAME=${DB_NAME:-edteknoguard}
       - TZ=Asia/Jakarta
       - PYTHONUNBUFFERED=1
+      - RUN_EMBEDDED_SCHEDULER=false
     ports:
       - "127.0.0.1:7890:7890"   # Bind lokal saja agar wajib lewat Nginx / Cloudflare Tunnel (tidak bypass UFW)
     volumes:
@@ -59,6 +60,33 @@ services:
       "--proxy-headers",
       "--forwarded-allow-ips=*"
     ]
+
+  # Dedicated Background Scheduler & Billing Sync Worker (Terpisah dari Web Workers)
+  edteknoguard-scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: edteknoguard:latest
+    container_name: edteknoguard-scheduler
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql
+      - DB_PORT=3306
+      - DB_USER=${DB_USER:-edtekno}
+      - DB_PASSWORD=${DB_PASSWORD:-rootpassword}
+      - DB_NAME=${DB_NAME:-edteknoguard}
+      - TZ=Asia/Jakarta
+      - PYTHONUNBUFFERED=1
+      - RUN_EMBEDDED_SCHEDULER=true
+    volumes:
+      - ./data:/app/data
+      - ./static/uploads:/app/static/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    command: ["python", "-m", "app.scheduler_worker"]
 
 volumes:
   mysql_data:

@@ -1,12 +1,40 @@
+import threading
+import time
 from datetime import datetime, timedelta
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Tuple
 from sqlalchemy.orm import Session
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, case
 
 from app.core.timezone import get_now_wib, get_today_wib
 from app.db.models import Pelanggan, LogPerformaONT
 from app.services.scheduler_service import scheduler
 from app.core.config import settings
+
+_MONITORING_CACHE: Dict[Tuple, Tuple[float, Dict[str, Any]]] = {}
+_MONITORING_CACHE_LOCK = threading.Lock()
+_AVAILABLE_DATES_CACHE_TTL_SECONDS = 600.0
+
+
+def _is_mysql_session(db: Session) -> bool:
+    try:
+        bind = db.get_bind()
+        return getattr(getattr(bind, "dialect", None), "name", "") == "mysql"
+    except Exception:
+        return False
+
+
+def _get_monitoring_cache(key: Tuple, ttl_seconds: float) -> Optional[Dict[str, Any]]:
+    now = time.monotonic()
+    with _MONITORING_CACHE_LOCK:
+        hit = _MONITORING_CACHE.get(key)
+        if hit and (now - hit[0]) < ttl_seconds:
+            return dict(hit[1])
+    return None
+
+
+def _set_monitoring_cache(key: Tuple, value: Dict[str, Any]) -> None:
+    with _MONITORING_CACHE_LOCK:
+        _MONITORING_CACHE[key] = (time.monotonic(), dict(value))
 
 
 def _build_kantor_condition(column, target_kantor: Optional[str]):
@@ -71,25 +99,44 @@ class MonitoringService:
         kantor: Optional[str] = None,
         allowed_kantor: Optional[list] = None
     ) -> Dict[str, Any]:
-        # Hitung seluruh pelanggan yang aktif di kantor terkait
-        q_all = db.query(Pelanggan).filter(Pelanggan.is_active == True)
+        use_cache = _is_mysql_session(db)
+        cache_key = ("kpi", kantor or "all", tuple(sorted(allowed_kantor or [])))
+        if use_cache:
+            cached = _get_monitoring_cache(cache_key, 5.0)
+            if cached is not None:
+                return cached
+
+        # Hitung seluruh metrik pelanggan aktif dalam 1 query agregasi
         cond = _build_kantor_condition(Pelanggan.kantor, kantor)
+        allowed_cond = _build_allowed_kantor_condition(Pelanggan.kantor, allowed_kantor) if (cond is None and allowed_kantor) else None
+
+        pel_agg_q = db.query(
+            func.count(Pelanggan.id).label("total_all"),
+            func.sum(case((Pelanggan.is_monitored == True, 1), else_=0)).label("monitored_active"),
+            func.sum(
+                case(
+                    (
+                        or_(
+                            Pelanggan.status_lease != "bound",
+                            Pelanggan.status_lease.is_(None),
+                            Pelanggan.is_monitored == False
+                        ),
+                        1,
+                    ),
+                    else_=0,
+                )
+            ).label("offline_count"),
+        ).filter(Pelanggan.is_active == True)
         if cond is not None:
-            q_all = q_all.filter(cond)
-        elif allowed_kantor:
-            allowed_cond = _build_allowed_kantor_condition(Pelanggan.kantor, allowed_kantor)
-            if allowed_cond is not None:
-                q_all = q_all.filter(allowed_cond)
-        total_all = q_all.count()
-        monitored_active = q_all.filter(Pelanggan.is_monitored == True).count()
-        monitored_inactive = total_all - monitored_active
-        offline_count = q_all.filter(
-            or_(
-                Pelanggan.status_lease != "bound",
-                Pelanggan.status_lease.is_(None),
-                Pelanggan.is_monitored == False
-            )
-        ).count()
+            pel_agg_q = pel_agg_q.filter(cond)
+        elif allowed_cond is not None:
+            pel_agg_q = pel_agg_q.filter(allowed_cond)
+
+        pel_row = pel_agg_q.first()
+        total_all = int((pel_row[0] if pel_row else 0) or 0)
+        monitored_active = int((pel_row[1] if pel_row else 0) or 0)
+        monitored_inactive = max(0, total_all - monitored_active)
+        offline_count = int((pel_row[2] if pel_row else 0) or 0)
 
         subq_query = (
             db.query(
@@ -103,35 +150,22 @@ class MonitoringService:
         )
         if cond is not None:
             subq_query = subq_query.filter(cond)
-        elif allowed_kantor:
-            allowed_cond = _build_allowed_kantor_condition(Pelanggan.kantor, allowed_kantor)
-            if allowed_cond is not None:
-                subq_query = subq_query.filter(allowed_cond)
+        elif allowed_cond is not None:
+            subq_query = subq_query.filter(allowed_cond)
         subq = subq_query.group_by(LogPerformaONT.id_pelanggan).subquery()
 
-        latest_logs = (
-            db.query(LogPerformaONT)
-            .join(
-                subq,
-                LogPerformaONT.id == subq.c.max_id
-            )
+        status_rows = (
+            db.query(LogPerformaONT.status_koneksi, func.count(LogPerformaONT.id))
+            .join(subq, LogPerformaONT.id == subq.c.max_id)
+            .group_by(LogPerformaONT.status_koneksi)
             .all()
         )
+        status_counts = {row[0]: int(row[1] or 0) for row in status_rows}
+        normal_count = status_counts.get("NORMAL", 0)
+        warning_count = status_counts.get("WARNING", 0)
+        critical_count = status_counts.get("CRITICAL", 0)
+        los_count = status_counts.get("LOS", 0)
 
-        normal_count = 0
-        warning_count = 0
-        critical_count = 0
-        los_count = 0
-
-        for l in latest_logs:
-            if l.status_koneksi == "NORMAL":
-                normal_count += 1
-            elif l.status_koneksi == "WARNING":
-                warning_count += 1
-            elif l.status_koneksi == "CRITICAL":
-                critical_count += 1
-            elif l.status_koneksi == "LOS":
-                los_count += 1
         from app.db.models import PerangkatONT
         invalid_q = (
             db.query(func.count(Pelanggan.id))
@@ -148,10 +182,8 @@ class MonitoringService:
         )
         if cond is not None:
             invalid_q = invalid_q.filter(cond)
-        elif allowed_kantor:
-            allowed_cond = _build_allowed_kantor_condition(Pelanggan.kantor, allowed_kantor)
-            if allowed_cond is not None:
-                invalid_q = invalid_q.filter(allowed_cond)
+        elif allowed_cond is not None:
+            invalid_q = invalid_q.filter(allowed_cond)
         invalid_count = invalid_q.scalar() or 0
 
         from app.modules.settings.service import SystemSettingsService
@@ -159,7 +191,7 @@ class MonitoringService:
         warn_th = office_settings.get("warning_threshold_dbm", getattr(settings, "WARNING_THRESHOLD_DBM", -26.0))
         crit_th = office_settings.get("critical_threshold_dbm", getattr(settings, "CRITICAL_THRESHOLD_DBM", -27.0))
 
-        return {
+        result = {
             "total_monitored": total_all,
             "total_all": total_all,
             "monitored_active": monitored_active,
@@ -174,6 +206,9 @@ class MonitoringService:
             "warning_threshold": warn_th,
             "critical_threshold": crit_th
         }
+        if use_cache:
+            _set_monitoring_cache(cache_key, result)
+        return result
 
     @staticmethod
     def pause_scan(kantor: Optional[str] = None) -> Dict[str, Any]:
@@ -599,7 +634,22 @@ class MonitoringService:
         Mengembalikan daftar tanggal unik (format YYYY-MM-DD) yang memiliki rekaman
         log performa ONT di database, diurutkan descending (terbaru ke terlama).
         """
-        q = db.query(func.date_format(LogPerformaONT.waktu_cek, '%Y-%m-%d').label('tgl'))
+        use_cache = _is_mysql_session(db)
+        cache_key = ("dates", kantor or "all", tuple(sorted(allowed_kantor or [])))
+        if use_cache:
+            cached = _get_monitoring_cache(cache_key, _AVAILABLE_DATES_CACHE_TTL_SECONDS)
+            if cached is not None:
+                return cached
+
+        is_mysql = use_cache
+        date_expr = (
+            func.date_format(LogPerformaONT.waktu_cek, '%Y-%m-%d')
+            if is_mysql
+            else func.strftime('%Y-%m-%d', LogPerformaONT.waktu_cek)
+        )
+        cutoff_dt = datetime.combine(get_today_wib() - timedelta(days=180), datetime.min.time())
+
+        q = db.query(date_expr.label('tgl')).filter(LogPerformaONT.waktu_cek >= cutoff_dt)
         cond_date = _build_kantor_condition(Pelanggan.kantor, kantor)
         if cond_date is not None:
             q = q.join(Pelanggan, Pelanggan.id_pelanggan == LogPerformaONT.id_pelanggan).filter(cond_date)
@@ -607,16 +657,17 @@ class MonitoringService:
             allowed_cond = _build_allowed_kantor_condition(Pelanggan.kantor, allowed_kantor)
             if allowed_cond is not None:
                 q = q.join(Pelanggan, Pelanggan.id_pelanggan == LogPerformaONT.id_pelanggan).filter(allowed_cond)
-        
-        rows = q.group_by(func.date_format(LogPerformaONT.waktu_cek, '%Y-%m-%d')).order_by(
-            func.date_format(LogPerformaONT.waktu_cek, '%Y-%m-%d').desc()
-        ).limit(120).all()
+
+        rows = q.group_by(date_expr).order_by(date_expr.desc()).limit(120).all()
 
         dates = [r[0] for r in rows if r[0]]
-        return {
+        result = {
             "status": "success",
             "kantor": kantor or "all",
             "available_dates": dates,
             "total_dates": len(dates)
         }
+        if use_cache:
+            _set_monitoring_cache(cache_key, result)
+        return result
 

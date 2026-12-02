@@ -1,10 +1,62 @@
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import re
+import threading
+import time
 from typing import Optional, Tuple, Dict, Any
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.db.models import Pelanggan
 from app.portal.core.security import get_password_hash, verify_password, create_customer_session_token
 from app.core.timezone import get_now_wib
+
+_PHONE_KANTOR_CACHE: Dict[str, Tuple[float, str]] = {}
+_PHONE_KANTOR_LOCK = threading.Lock()
+_PHONE_KANTOR_TTL_SECONDS = 600.0
+_MAX_PHONE_CACHE_ENTRIES = 5000
+
+
+def _normalize_phone_core(clean_phone: str) -> str:
+    core = clean_phone or ""
+    if core.startswith("62"):
+        core = core[2:]
+    elif core.startswith("0"):
+        core = core[1:]
+    return core
+
+
+def _get_cached_kantor_for_phone(clean_phone: str) -> Optional[str]:
+    core = _normalize_phone_core(clean_phone)
+    if not core:
+        return None
+    now = time.monotonic()
+    with _PHONE_KANTOR_LOCK:
+        hit = _PHONE_KANTOR_CACHE.get(core)
+        if hit and (now - hit[0]) < _PHONE_KANTOR_TTL_SECONDS:
+            return hit[1]
+        if hit:
+            _PHONE_KANTOR_CACHE.pop(core, None)
+    return None
+
+
+def _set_cached_kantor_for_phone(clean_phone: str, kantor_kode: Optional[str]) -> None:
+    core = _normalize_phone_core(clean_phone)
+    k_clean = (kantor_kode or "").strip().lower()
+    if not core or not k_clean:
+        return
+    now = time.monotonic()
+    with _PHONE_KANTOR_LOCK:
+        _PHONE_KANTOR_CACHE[core] = (now, k_clean)
+        if len(_PHONE_KANTOR_CACHE) > _MAX_PHONE_CACHE_ENTRIES:
+            cutoff = now - _PHONE_KANTOR_TTL_SECONDS
+            for k, (ts, _) in list(_PHONE_KANTOR_CACHE.items()):
+                if ts < cutoff:
+                    _PHONE_KANTOR_CACHE.pop(k, None)
+
+
+def invalidate_phone_kantor_cache() -> None:
+    """Membersihkan cache routing nomor WA -> kantor."""
+    with _PHONE_KANTOR_LOCK:
+        _PHONE_KANTOR_CACHE.clear()
 
 # Tidak ada password default 123456, murni dari nomor WA
 
@@ -95,34 +147,38 @@ class AuthService:
 
     @staticmethod
     def _match_phone_customer(db: Session, clean_input: str) -> Optional[Pelanggan]:
-        """Mencocokkan nomor WhatsApp input dengan database berdasarkan nomor murni atau akhiran nomor."""
+        """Mencocokkan nomor WhatsApp input dengan database tanpa memuat seluruh tabel ORM."""
         if not clean_input or len(clean_input) < 6:
             return None
 
-        # Siapkan variasi format umum Indonesia (08..., 628..., 8...)
-        core = clean_input
-        if core.startswith("62"):
-            core = core[2:]
-        elif core.startswith("0"):
-            core = core[1:]
+        core = _normalize_phone_core(clean_input)
+        candidates = list(dict.fromkeys([clean_input, f"0{core}", f"62{core}", core]))
 
-        candidates = [clean_input, f"0{core}", f"62{core}", core]
+        # 1. Coba pencocokan langsung dalam 1 query IN(...)
+        cust = db.query(Pelanggan).filter(Pelanggan.no_hp.in_(candidates)).first()
+        if cust:
+            return cust
 
-        # 1. Coba pencocokan langsung di database
-        for cand in candidates:
-            cust = db.query(Pelanggan).filter(Pelanggan.no_hp == cand).first()
-            if cust:
-                return cust
-
-        # 2. Coba pencocokan regex / akhiran nomor (minimal 8-9 digit terakhir untuk memastikan unik)
+        # 2. Coba pencocokan akhiran nomor (hanya proyeksi kolom id + no_hp, tanpa ORM penuh)
         suffix = core[-8:] if len(core) >= 8 else core
-        all_pelanggan = db.query(Pelanggan).filter(Pelanggan.no_hp.isnot(None)).all()
-        for c in all_pelanggan:
-            c_clean = AuthService._clean_phone(c.no_hp)
-            if not c_clean:
-                continue
-            if c_clean == clean_input or c_clean.endswith(suffix):
-                return c
+        patterns = [f"%{suffix}"]
+        if len(suffix) >= 4:
+            patterns.append(f"%{suffix[-4:]}")
+
+        for idx, pat in enumerate(patterns):
+            row_limit = 50 if idx == 0 else 200
+            rows = (
+                db.query(Pelanggan.id_pelanggan, Pelanggan.no_hp)
+                .filter(Pelanggan.no_hp.isnot(None), Pelanggan.no_hp.like(pat))
+                .limit(row_limit)
+                .all()
+            )
+            for cust_id, raw_hp in rows:
+                c_clean = AuthService._clean_phone(raw_hp)
+                if not c_clean:
+                    continue
+                if c_clean == clean_input or c_clean.endswith(suffix):
+                    return db.query(Pelanggan).filter(Pelanggan.id_pelanggan == cust_id).first()
 
         return None
 
@@ -187,34 +243,93 @@ class AuthService:
 
         # 1. Cari pelanggan berdasarkan Nomor WhatsApp di DB sesi saat ini
         cust = AuthService._match_phone_customer(db, clean_phone_input)
+        matched_kantor_hint: Optional[str] = None
 
-        # 2. Jika belum ketemu di DB awal, cari di seluruh tenant kantor cabang aktif
+        # 2. Jika belum ketemu di DB awal, cek cache routing WA -> kantor dulu, lalu paralel lintas tenant
         active_session = db
         is_tenant_db_opened = False
         if not cust:
-            from app.db.models import Kantor
+            from app.core.security import get_all_kantor_codes
             from app.core.tenant_database import TenantDatabaseManager
-            from app.core.database import SessionLocal
-            m_db = SessionLocal()
-            try:
-                kantors = m_db.query(Kantor).filter(Kantor.is_active == True).all()
-                for k in kantors:
-                    if not k.kode:
-                        continue
-                    t_db = TenantDatabaseManager.get_tenant_session(k.kode)
+
+            cached_kantor = _get_cached_kantor_for_phone(clean_phone_input)
+            tried_kantors = set()
+            if cached_kantor:
+                tried_kantors.add(cached_kantor)
+                t_db = None
+                try:
+                    t_db = TenantDatabaseManager.get_tenant_session(cached_kantor)
+                    t_cust = AuthService._match_phone_customer(t_db, clean_phone_input)
+                    if t_cust:
+                        cust = t_cust
+                        active_session = t_db
+                        is_tenant_db_opened = True
+                        matched_kantor_hint = cached_kantor
+                    else:
+                        t_db.close()
+                except Exception:
+                    if t_db is not None:
+                        t_db.close()
+
+            if not cust:
+                remaining_kantors = [
+                    k for k in get_all_kantor_codes()
+                    if k and k not in tried_kantors
+                ]
+                winning_kantor: Optional[str] = None
+
+                def _probe_tenant(k_code: str) -> Optional[str]:
+                    p_db = None
                     try:
+                        p_db = TenantDatabaseManager.get_tenant_session(k_code)
+                        found = AuthService._match_phone_customer(p_db, clean_phone_input)
+                        return k_code if found else None
+                    except Exception:
+                        return None
+                    finally:
+                        if p_db is not None:
+                            p_db.close()
+
+                if len(remaining_kantors) == 1:
+                    k_only = remaining_kantors[0]
+                    t_db = None
+                    try:
+                        t_db = TenantDatabaseManager.get_tenant_session(k_only)
                         t_cust = AuthService._match_phone_customer(t_db, clean_phone_input)
                         if t_cust:
                             cust = t_cust
                             active_session = t_db
                             is_tenant_db_opened = True
-                            break
+                            matched_kantor_hint = k_only
+                        else:
+                            t_db.close()
                     except Exception:
-                        t_db.close()
-                    if not cust:
-                        t_db.close()
-            finally:
-                m_db.close()
+                        if t_db is not None:
+                            t_db.close()
+                elif remaining_kantors:
+                    with ThreadPoolExecutor(max_workers=min(8, len(remaining_kantors))) as executor:
+                        futures = [executor.submit(_probe_tenant, k) for k in remaining_kantors]
+                        for fut in as_completed(futures):
+                            res_k = fut.result()
+                            if res_k and not winning_kantor:
+                                winning_kantor = res_k
+
+                    if winning_kantor:
+                        t_db = TenantDatabaseManager.get_tenant_session(winning_kantor)
+                        try:
+                            t_cust = AuthService._match_phone_customer(t_db, clean_phone_input)
+                            if t_cust:
+                                cust = t_cust
+                                active_session = t_db
+                                is_tenant_db_opened = True
+                                matched_kantor_hint = winning_kantor
+                            else:
+                                t_db.close()
+                        except Exception:
+                            t_db.close()
+
+        if cust:
+            _set_cached_kantor_for_phone(clean_phone_input, getattr(cust, "kantor", None) or matched_kantor_hint)
 
         if not cust:
             is_now_locked, attempts, remaining = account_lockout_manager.record_failure(clean_phone_input)

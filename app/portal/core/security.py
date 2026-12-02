@@ -78,10 +78,15 @@ def verify_password_reset_token(token: str, max_age: int = 900) -> Optional[Dict
         return None
 
 def get_current_customer_optional(request: Request) -> Optional[Dict[str, Any]]:
+    scope = getattr(request, "scope", None)
+    if isinstance(scope, dict) and "_edtekno_resolved_customer" in scope:
+        return scope["_edtekno_resolved_customer"]
+
     token = request.cookies.get(CUSTOMER_SESSION_COOKIE)
-    if not token:
-        return None
-    return verify_customer_session_token(token)
+    result = verify_customer_session_token(token) if token else None
+    if isinstance(scope, dict):
+        scope["_edtekno_resolved_customer"] = result
+    return result
 
 def get_portal_base_url(request: Request) -> str:
     root = request.scope.get("root_path", "")
