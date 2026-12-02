@@ -9,8 +9,8 @@ cd "$APP_DIR"
 echo "[1/5] Menarik kode terbaru dari origin/${TARGET_BRANCH}..."
 BEFORE_SHA="$(git rev-parse HEAD)"
 
-# Bersihkan perubahan lokal pada frontend/dist agar pull fast-forward tidak bentrok
-git checkout -- frontend/dist 2>/dev/null || true
+# Bersihkan perubahan lokal pada file build/skrip VPS agar pull fast-forward tidak bentrok
+git checkout -- frontend/dist scripts/setup-vps-workers.sh 2>/dev/null || true
 git fetch origin "$TARGET_BRANCH"
 git checkout "$TARGET_BRANCH"
 git pull --ff-only origin "$TARGET_BRANCH"

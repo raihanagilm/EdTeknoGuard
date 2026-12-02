@@ -76,5 +76,5 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           ssh -i ~/.ssh/deploy_key -p "$PORT" -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" \
-            "bash /home/tekno/edteknoguard/scripts/vps-deploy.sh '$TARGET_BRANCH'"
+            "cd /home/tekno/edteknoguard && rm -f scripts/seed_mytekno_qa_accounts.py && git checkout -- scripts/setup-vps-workers.sh 2>/dev/null || true && bash /home/tekno/edteknoguard/scripts/vps-deploy.sh '$TARGET_BRANCH'"
           rm -f ~/.ssh/deploy_key
