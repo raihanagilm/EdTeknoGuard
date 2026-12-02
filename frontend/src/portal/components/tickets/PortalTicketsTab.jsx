@@ -293,12 +293,12 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
                       </div>
                       <div className="text-xs font-bold text-slate-900">{t.kategori}</div>
                       <p className="text-xs text-slate-600 leading-relaxed">{t.deskripsi}</p>
-                      <div className="pt-1.5 flex items-center justify-between text-[11px] text-slate-400 font-sans">
+                      <div className="pt-1.5 flex items-center justify-between text-[0.6875rem] text-slate-400 font-sans">
                         <span className="flex items-center gap-1">
                           <Clock className="w-3 h-3 text-slate-400" />
                           <span>{t.created_at?.slice(0, 16)}</span>
                         </span>
-                        {t.redaman_saat_lapor && <span className="text-[11px] font-semibold text-slate-600">Redaman: <span className="font-mono">{t.redaman_saat_lapor} dBm</span></span>}
+                        {t.redaman_saat_lapor && <span className="text-[0.6875rem] font-semibold text-slate-600">Redaman: <span className="font-mono">{t.redaman_saat_lapor} dBm</span></span>}
                       </div>
                     </article>
                   ))}
@@ -315,7 +315,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
                     onPageChange={setCurrentPage}
                     className="border-t-0 pt-0"
                   />
-                  <div className="text-[11px] text-gray-500 font-sans">
+                  <div className="text-[0.6875rem] text-gray-500 font-sans">
                     Halaman {currentPage} dari {totalPages} ({filteredTickets.length} tiket keluhan)
                   </div>
                 </div>
@@ -350,7 +350,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
                 Tiket <strong className="font-mono text-gray-800">{ticketToDelete.id_tiket}</strong> ({ticketToDelete.kategori}) akan dihapus secara permanen.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 items-stretch pt-1">
+            <div className="grid grid-cols-1 min-[300px]:grid-cols-2 gap-2 items-stretch pt-1">
               <button
                 type="button"
                 onClick={() => setTicketToDelete(null)}
@@ -424,7 +424,7 @@ export function PortalTicketsTab({ customer, dashboardData, onOpenNotifications 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <label className="text-slate-700 block">Rincian Keluhan</label>
-                  <span className="text-[10px] font-normal text-slate-400">Opsional</span>
+                  <span className="text-[0.6875rem] font-normal text-slate-400">Opsional</span>
                 </div>
                 <textarea
                   rows={3}

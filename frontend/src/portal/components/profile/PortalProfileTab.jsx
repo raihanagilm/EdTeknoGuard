@@ -340,8 +340,8 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
 
           {/* ═══ CARD PUTIH PROFIL & DATA DIRI (PERSIS SEPERTI GAMBAR USER) ═══ */}
           <section className="bg-white rounded-xl shadow-xs overflow-hidden border border-slate-200/90">
-            {/* Card Header Identitas Pelanggan */}
-            <div className="p-3.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            {/* Card Header Identitas Pelanggan (Wrap rapi di <320px + line-clamp-2 untuk nama) */}
+            <div className="p-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                 {/* Avatar Bulat dengan Badge Tombol Kamera */}
                 <div className="relative shrink-0">
@@ -384,18 +384,18 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                   />
                 </div>
 
-                <div className="min-w-0">
-                  <div className="text-sm font-bold text-slate-900 leading-tight truncate">
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm font-bold text-slate-900 leading-tight line-clamp-2 break-words">
                     {currentCustomer?.nama || 'Profil Pelanggan'}
                   </div>
                   <div className="mt-0.5 text-xs text-slate-500 font-mono font-medium flex items-center gap-1.5 flex-wrap">
-                    <span className="font-semibold text-slate-700 tracking-tight leading-none text-xs truncate max-w-[140px] sm:max-w-[190px]" title={currentCustomer?.id_pelanggan}>{currentCustomer?.id_pelanggan || '-'}</span>
+                    <span className="font-semibold text-slate-700 tracking-tight leading-none text-xs truncate max-w-full" title={currentCustomer?.id_pelanggan}>{currentCustomer?.id_pelanggan || '-'}</span>
                     {currentCustomer?.foto_profil && (
                       <button
                         type="button"
                         onClick={handleDeleteFoto}
                         disabled={uploadingFoto}
-                        className="text-[10px] text-slate-400 hover:text-rose-600 font-sans flex items-center gap-0.5 transition cursor-pointer"
+                        className="text-[0.6875rem] text-slate-400 hover:text-rose-600 font-sans flex items-center gap-0.5 transition cursor-pointer"
                         title="Hapus Foto Profil"
                       >
                         <Trash2 className="w-2.5 h-2.5" />
@@ -409,7 +409,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
               <button
                 type="button"
                 onClick={() => setIsEditModalOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-blue-50/80 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition flex items-center gap-1 cursor-pointer shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-blue-50/80 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit Data</span>
@@ -465,7 +465,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                 </div>
                 <div>
                   <div className="text-xs font-bold text-slate-900">Pengaturan WiFi Rumah</div>
-                  <div className="text-[11px] text-slate-500 font-medium">Ubah Nama SSID &amp; Kata Sandi WiFi</div>
+                  <div className="text-[0.6875rem] text-slate-500 font-medium">Ubah Nama SSID &amp; Kata Sandi WiFi</div>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -484,7 +484,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                   </div>
                   <div>
                     <div className="text-xs font-bold text-slate-900">Ganti Kata Sandi Akun</div>
-                    <div className="text-[11px] text-slate-500 font-medium">Amankan akses masuk portal mandiri</div>
+                    <div className="text-[0.6875rem] text-slate-500 font-medium">Amankan akses masuk portal mandiri</div>
                   </div>
                 </div>
                 <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform duration-200 shrink-0 ${isPasswordExpanded ? 'rotate-180' : ''}`} />
@@ -562,7 +562,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                 </div>
                 <div>
                   <div className="text-xs font-bold text-slate-900">Kebijakan Privasi &amp; Izin Aplikasi</div>
-                  <div className="text-[11px] text-slate-500 font-medium">Transparansi sensor GPS, galeri foto, &amp; data akun</div>
+                  <div className="text-[0.6875rem] text-slate-500 font-medium">Transparansi sensor GPS, galeri foto, &amp; data akun</div>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
@@ -580,7 +580,7 @@ export function PortalProfileTab({ customer, dashboardData, onNavigate, onCustom
                 </div>
                 <div>
                   <div className="text-xs font-bold text-slate-900">Syarat &amp; Ketentuan Layanan</div>
-                  <div className="text-[11px] text-slate-500 font-medium">Hak, kewajiban, &amp; ketentuan langganan internet</div>
+                  <div className="text-[0.6875rem] text-slate-500 font-medium">Hak, kewajiban, &amp; ketentuan langganan internet</div>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />

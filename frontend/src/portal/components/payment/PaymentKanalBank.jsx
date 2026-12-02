@@ -60,7 +60,7 @@ export function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
           <span className="block text-xs font-black text-gray-900 truncate">
             Virtual Account {kanal.bank}
           </span>
-          <span className="block text-[11px] text-gray-500 font-medium">
+          <span className="block text-[0.6875rem] text-gray-500 font-medium">
             {terbuka ? 'Klik tombol salin di bawah' : 'Ketuk untuk melihat nomor & rincian'}
           </span>
         </span>
@@ -72,7 +72,7 @@ export function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
       {terbuka && (
         <div className="px-3.5 pb-3.5 space-y-3 border-t border-gray-100 pt-3 bg-white">
           <div>
-            <span className="text-[10px] font-bold text-gray-500 uppercase tracking-wider block mb-1">
+            <span className="text-[0.6875rem] font-bold text-gray-500 uppercase tracking-wider block mb-1">
               Nomor Virtual Account {kanal.bank}
             </span>
             <div className="flex items-center justify-between gap-2">
@@ -100,7 +100,7 @@ export function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
             </div>
           </div>
 
-          <div className="space-y-1.5 pt-1 text-[11px] text-gray-500 font-medium leading-relaxed">
+          <div className="space-y-1.5 pt-1 text-[0.6875rem] text-gray-500 font-medium leading-relaxed">
             <p className="flex items-start gap-1.5">
               <Info className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
               <span>Gunakan menu <strong>Virtual Account atau Bayar</strong> (bukan Transfer/BI-FAST) pada m-Banking/ATM bank pilihan Anda.</span>

@@ -38,7 +38,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
             <div className="absolute top-10 left-10 w-28 h-28 bg-indigo-400/15 rounded-full blur-xl pointer-events-none" />
           </div>
 
-          <div className="relative px-4 sm:px-5 pt-4 pb-20 sm:pb-22 flex items-center justify-between gap-3">
+          <div className="relative px-4 sm:px-5 pt-[max(env(safe-area-inset-top,0px),1rem)] pb-20 sm:pb-22 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <button
                 type="button"
@@ -97,7 +97,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                   <h3 className="text-xs font-bold text-slate-900 mb-0.5">
                     Transparansi Sensor dan Data Pelanggan
                   </h3>
-                  <p className="text-[11.5px] text-slate-500 leading-snug">
+                  <p className="text-xs text-slate-500 leading-snug">
                     Aplikasi MyTekno hanya meminta izin perangkat yang esensial untuk mendukung operasional layanan sambungan internet rumah Anda.
                   </p>
                 </div>
@@ -109,10 +109,10 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       1. Izin Lokasi Presisi (GPS)
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       <strong className="text-slate-700">Tujuan:</strong> Memetakan titik fisik rumah pelanggan pada sistem NOC TeknoGuard saat Anda terhubung ke sinyal WiFi rumah pelanggan.
                     </p>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    <p className="text-[0.6875rem] text-slate-500 leading-relaxed">
                       Aplikasi tidak pernah melacak pergerakan lokasi Anda di latar belakang saat aplikasi ditutup. Koordinat hanya dipetakan agar teknisi lapangan cepat sampai saat ada kabel optik putus atau gangguan redaman.
                     </p>
                   </article>
@@ -122,10 +122,10 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       2. Izin Akses Galeri dan Kamera
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       <strong className="text-slate-700">Tujuan:</strong> Digunakan saat Anda mengambil atau mengganti foto profil akun MyTekno serta melampirkan foto struk bukti pembayaran tagihan.
                     </p>
-                    <p className="text-[11px] text-slate-500 leading-relaxed">
+                    <p className="text-[0.6875rem] text-slate-500 leading-relaxed">
                       Aplikasi tidak memindai atau membaca berkas foto pribadi lainnya di memori ponsel Anda.
                     </p>
                   </article>
@@ -135,7 +135,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       3. Data Transaksi Pembayaran
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Nomor Virtual Account dan riwayat tagihan diproses menggunakan protokol enkripsi resmi. MyTekno tidak pernah menyimpan nomor kartu kredit atau PIN perbankan pribadi Anda.
                     </p>
                   </article>
@@ -145,7 +145,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       4. Kepatuhan UU Perlindungan Data Pribadi
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Nomor WhatsApp Anda hanya digunakan untuk verifikasi login resmi dan notifikasi operasional internet. Kata sandi dienkripsi dengan standar <em>cryptographic hash</em>. Data Anda tidak pernah diperjualbelikan kepada pihak ketiga.
                     </p>
                   </article>
@@ -158,7 +158,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                   <h3 className="text-xs font-bold text-slate-900 mb-0.5">
                     Ketentuan Penggunaan Layanan MyTekno
                   </h3>
-                  <p className="text-[11.5px] text-slate-500 leading-snug">
+                  <p className="text-xs text-slate-500 leading-snug">
                     Ketentuan ini mengatur tata tertib berlangganan internet dan hak kewajiban pelanggan resmi.
                   </p>
                 </div>
@@ -169,7 +169,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       Pasal 1: Layanan Sambungan Internet
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Penyedia layanan menyediakan sambungan internet tanpa batas (unlimited) sesuai paket kecepatan bandwidth yang telah dipilih pada formulir pemasangan awal.
                     </p>
                   </article>
@@ -178,7 +178,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       Pasal 2: Pemantauan Daya Optik dan Pemeliharaan
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Sistem EdTeknoGuard memantau daya terima optik modem ONT secara berkala untuk mencegah terjadinya sinyal putus (LOS). Tim teknisi berhak melakukan pengecekan kabel fisik lapangan demi menjaga kualitas koneksi Anda.
                     </p>
                   </article>
@@ -187,7 +187,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       Pasal 3: Kewajiban Pembayaran Tagihan
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Pelanggan berkewajiban menyelesaikan pembayaran iuran bulanan selambat-lambatnya pada tanggal jatuh tempo. Keterlambatan pembayaran setelah masa tenggang dapat mengakibatkan isolir sementara hingga tagihan dilunasi.
                     </p>
                   </article>
@@ -196,7 +196,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       Pasal 4: Tanggung Jawab Perangkat Modem
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Perangkat modem ONT dan adaptor yang terpasang merupakan aset operasional penyedia layanan. Pelanggan berkewajiban merawat fisik perangkat dan tidak memindahtangankannya tanpa persetujuan resmi kantor cabang.
                     </p>
                   </article>
@@ -205,7 +205,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
                     <h4 className="text-xs font-semibold text-slate-900">
                       Pasal 5: Pelaporan Kendala Mandiri
                     </h4>
-                    <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                    <p className="text-xs text-slate-600 leading-relaxed">
                       Pelanggan dapat membuat tiket pengaduan secara mandiri melalui aplikasi MyTekno. Tim teknisi piket akan merespons sesuai antrean dan prioritas gangguan di lapangan.
                     </p>
                   </article>
@@ -215,7 +215,7 @@ export function PortalLegalPage({ initialTab = 'privasi', onBack }) {
           </section>
 
           {/* Footer Copyright */}
-          <div className="pt-2 pb-2 text-center text-[11px] text-slate-400 font-normal">
+          <div className="pt-2 pb-2 text-center text-[0.6875rem] text-slate-400 font-normal">
             &copy; 2026 MyTekno &bull; PT Tekno Indo Network
           </div>
         </main>

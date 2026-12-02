@@ -84,8 +84,8 @@ export function PortalToastNotification({
           <IconComponent className={`w-3.5 h-3.5 ${current.iconClass}`} aria-hidden="true" />
         </div>
         <div className="flex-1 min-w-0 text-xs">
-          <div className="font-bold tracking-tight text-[11px] leading-tight">{displayTitle}</div>
-          <div className="text-[10.5px] leading-tight text-white/90 break-words font-normal">
+          <div className="font-bold tracking-tight text-[0.6875rem] leading-tight">{displayTitle}</div>
+          <div className="text-[0.6875rem] leading-tight text-white/90 break-words font-normal">
             {message}
           </div>
         </div>

@@ -622,7 +622,7 @@ export function SpeedTestModal({
         </div>
 
         {/* ═══ KARTU METRIK: DOWNLOAD & UPLOAD ═══ */}
-        <div className="grid grid-cols-2 divide-x divide-slate-100 px-4 py-2.5 bg-slate-50/80 border-b border-slate-100 shrink-0">
+        <div className="grid grid-cols-1 min-[300px]:grid-cols-2 divide-y min-[300px]:divide-y-0 min-[300px]:divide-x divide-slate-100 px-4 py-2.5 bg-slate-50/80 border-b border-slate-100 shrink-0">
           {/* Download */}
           <div className="text-center px-2">
             <div className="flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500">
@@ -696,7 +696,7 @@ export function SpeedTestModal({
                 <span className="text-2xl font-black tracking-wider font-mono">
                   GO
                 </span>
-                <span className="text-[11px] font-bold text-blue-100 uppercase tracking-widest font-mono">
+                <span className="text-[0.6875rem] font-bold text-blue-100 uppercase tracking-widest font-mono">
                   MULAI
                 </span>
               </button>
@@ -751,7 +751,7 @@ export function SpeedTestModal({
                       textAnchor="middle"
                       dominantBaseline="central"
                       className="fill-slate-400 font-mono font-bold"
-                      style={{ fontSize: '10px' }}
+                      style={{ fontSize: '0.6875rem' }}
                     >
                       {lbl.val}
                     </text>
@@ -774,9 +774,9 @@ export function SpeedTestModal({
               {/* Poros Jarum */}
               <div className="absolute w-4 h-4 rounded-full bg-blue-700 border-2 border-white shadow-xs pointer-events-none" />
 
-              {/* Angka Kecepatan Tengah (Diposisikan di Bawah Poros, Bersih & Lega) */}
+              {/* Angka Kecepatan Tengah (Cair dengan clamp) */}
               <div className="absolute bottom-6 flex flex-col items-center justify-center pointer-events-none">
-                <div className="text-3xl font-black font-mono tracking-tight text-slate-900 leading-none">
+                <div className="text-[clamp(1.5rem,7vw,1.875rem)] font-black font-mono tracking-tight text-slate-900 leading-none tabular-nums">
                   {smoothSpeed.toFixed(1)}
                 </div>
                 <div className="text-xs font-bold text-blue-600 mt-1 uppercase tracking-wider font-mono">
@@ -805,7 +805,7 @@ export function SpeedTestModal({
                 className="w-full h-full"
               />
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[11px] font-black uppercase tracking-wider mb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[0.6875rem] font-black uppercase tracking-wider mb-2">
               <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
               <span>Proteksi Jaringan Modem</span>
             </div>
@@ -820,7 +820,7 @@ export function SpeedTestModal({
             <p className="text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal">
               Jalur 1: Sambungkan HP ke WiFi rumah untuk uji speed riil modem. Jalur 2: Jika internet/WiFi rumah sedang mati, laporkan kendala lewat data seluler.
             </p>
-            <div className={`grid ${onReportIssue ? 'grid-cols-2' : 'grid-cols-1'} gap-2 items-stretch w-full max-w-xs`}>
+            <div className={`grid ${onReportIssue ? 'grid-cols-1 min-[320px]:grid-cols-2' : 'grid-cols-1'} gap-2 items-stretch w-full max-w-xs`}>
               <button
                 type="button"
                 onClick={handleRecheckConnection}
@@ -848,9 +848,9 @@ export function SpeedTestModal({
         {/* ═══ FOOTER KONTROL: STATUS & TOMBOL ═══ */}
         <div className="px-3.5 pb-3.5 pt-2 flex flex-col items-center gap-2 bg-white border-t border-gray-100 shrink-0">
           {/* Status Singkat */}
-          <div className="text-[11px] text-gray-500 font-medium text-center min-h-[16px] flex items-center justify-center gap-1">
+          <div className="text-[0.6875rem] text-gray-500 font-medium text-center min-h-[16px] flex items-center justify-center gap-1">
             {testPhase === 'idle' && (
-              <span className="flex items-center gap-1 text-gray-600 text-[10px]">
+              <span className="flex items-center gap-1 text-gray-600 text-[0.6875rem]">
                 <Server className="w-3 h-3 text-blue-600" />
                 Menguji koneksi modem {customer?.ip_router ? `(${customer.ip_router})` : ''} ke gateway ISP
               </span>
@@ -859,13 +859,13 @@ export function SpeedTestModal({
             {testPhase === 'download' && 'Menguji unduh data (5 detik)...'}
             {testPhase === 'upload' && 'Menguji unggah data (5 detik)...'}
             {testPhase === 'completed' && (
-              <span className="text-emerald-600 font-bold flex items-center gap-1 text-[11px]">
+              <span className="text-emerald-600 font-bold flex items-center gap-1 text-[0.6875rem]">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Pengujian selesai! Koneksi aktif stabil.
               </span>
             )}
             {testPhase === 'error' && (
-              <span className="text-rose-600 font-bold flex items-center gap-1 text-[11px]">
+              <span className="text-rose-600 font-bold flex items-center gap-1 text-[0.6875rem]">
                 <AlertCircle className="w-3.5 h-3.5" />
                 {errorMessage || 'Pengujian terputus.'}
               </span>

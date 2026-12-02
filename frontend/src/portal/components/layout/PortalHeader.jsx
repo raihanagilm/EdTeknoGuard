@@ -119,7 +119,7 @@ export function PortalHeader({
       </div>
 
       {/* Top bar: Avatar/Maskot + Judul/Subjudul/Greeting + Lonceng Notifikasi */}
-      <div className={`relative px-4 sm:px-5 pt-4 ${children ? 'pb-3' : 'pb-20 sm:pb-22'} flex items-center justify-between gap-3`}>
+      <div className={`relative px-4 sm:px-5 pt-[max(env(safe-area-inset-top,0px),1rem)] ${children ? 'pb-3' : 'pb-20 sm:pb-22'} flex items-center justify-between gap-3`}>
         <div className="flex items-center gap-3 min-w-0 flex-1">
           {avatarInitials ? (
             customer?.foto_profil ? (
@@ -148,13 +148,13 @@ export function PortalHeader({
             {greeting ? (
               <>
                 <div className="text-xs font-medium text-white/80 leading-tight truncate">{greeting}</div>
-                <div className="text-sm font-bold text-white tracking-tight leading-snug mt-0.5 truncate">
+                <div className="text-sm font-bold text-white tracking-tight leading-snug mt-0.5 line-clamp-2 break-words">
                   {title}
                 </div>
               </>
             ) : (
               <>
-                <h1 className="text-sm font-bold tracking-tight text-white leading-tight">
+                <h1 className="text-sm font-bold tracking-tight text-white leading-tight line-clamp-2">
                   {title}
                 </h1>
                 <p className="text-xs font-medium text-white/95 mt-0.5 leading-snug break-words">

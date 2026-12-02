@@ -164,15 +164,15 @@ export function ConnectedDevicesModal({
               <Smartphone className="w-5 h-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <h3 id="connected-devices-modal-title" className="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">
+              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+                <h3 id="connected-devices-modal-title" className="text-sm sm:text-base font-bold text-slate-900 leading-tight line-clamp-2">
                   Perangkat Terhubung
                 </h3>
                 <span className="text-xs font-bold text-blue-600 shrink-0 whitespace-nowrap">
                   ({onlineDevices.length} aktif)
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight truncate">
+              <p className="text-[0.6875rem] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight truncate">
                 Daftar perangkat dalam 1 jaringan modem Anda
               </p>
             </div>
@@ -187,15 +187,15 @@ export function ConnectedDevicesModal({
         </div>
 
         {/* Modal Action Bar (Refresh / Scan) */}
-        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between text-xs shrink-0">
-          <span className="text-[11px] text-slate-500 font-medium">
+        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <span className="text-[0.6875rem] text-slate-500 font-medium">
             {lastUpdated ? `Diperbarui: ${lastUpdated}` : 'Memuat data jaringan...'}
           </span>
           <button
             type="button"
             onClick={onRefresh}
             disabled={scanning || loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[11px] hover:bg-blue-700 active:scale-95 transition disabled:opacity-50 cursor-pointer shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white font-bold text-[0.6875rem] hover:bg-blue-700 active:scale-95 transition disabled:opacity-50 cursor-pointer shadow-xs shrink-0 whitespace-nowrap"
           >
             <RefreshCw className={`w-3 h-3 ${scanning ? 'animate-spin' : ''}`} />
             <span>{scanning ? 'Memindai...' : 'Pindai Ulang'}</span>
@@ -259,10 +259,10 @@ export function ConnectedDevicesModal({
               {/* Online Section */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-slate-500">
                     Sedang Tersambung ({onlineDevices.length})
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 font-semibold">
+                  <span className="inline-flex items-center gap-1 text-[0.6875rem] text-emerald-600 font-semibold">
                     <CheckCircle2 className="w-3 h-3" />
                     Online
                   </span>
@@ -290,13 +290,13 @@ export function ConnectedDevicesModal({
                                 <span className="text-xs font-bold text-slate-900 truncate max-w-[140px] sm:max-w-[180px]">
                                   {getDeviceDisplayName(dev)}
                                 </span>
-                                <span className="text-[10px] font-medium text-slate-400 uppercase shrink-0">
+                                <span className="text-[0.6875rem] font-medium text-slate-400 uppercase shrink-0">
                                   · {dev.tipe_koneksi || 'WIFI'}
                                 </span>
                               </div>
 
                               {/* Hanya IP Address (fallback ke MAC jika IP belum teralokasi) */}
-                              <div className="mt-1 text-[11px] text-slate-500 font-mono">
+                              <div className="mt-1 text-[0.6875rem] text-slate-500 font-mono">
                                 <span className="text-slate-600 font-medium">{dev.ip_address || dev.mac_address}</span>
                               </div>
                             </div>
@@ -309,7 +309,7 @@ export function ConnectedDevicesModal({
                               onClick={() => handleRequestConfirm(dev)}
                               disabled={blockingMac === dev.mac_address}
                               title="Blokir akses internet perangkat ini"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold active:scale-95 transition cursor-pointer disabled:opacity-50 min-w-[66px] justify-center"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[0.6875rem] font-bold active:scale-95 transition cursor-pointer disabled:opacity-50 min-w-[66px] justify-center"
                             >
                               {blockingMac === dev.mac_address ? (
                                 <>
@@ -325,7 +325,7 @@ export function ConnectedDevicesModal({
                             </button>
 
                             {dev.rssi !== null && dev.rssi !== undefined && (
-                              <div className="inline-flex items-center gap-1 text-slate-400 text-[10px] font-mono font-medium">
+                              <div className="inline-flex items-center gap-1 text-slate-400 text-[0.6875rem] font-mono font-medium">
                                 <Signal className="w-3 h-3 text-blue-500" />
                                 <span>{dev.rssi} dBm</span>
                               </div>
@@ -342,11 +342,11 @@ export function ConnectedDevicesModal({
               {blockedDevices.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-red-600 flex items-center gap-1">
+                    <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-red-600 flex items-center gap-1">
                       <Lock className="w-3 h-3" />
                       Diblokir ({blockedDevices.length})
                     </span>
-                    <span className="text-[10px] text-red-500 font-semibold">Akses Terputus</span>
+                    <span className="text-[0.6875rem] text-red-500 font-semibold">Akses Terputus</span>
                   </div>
 
                   <div className="space-y-2">
@@ -365,11 +365,11 @@ export function ConnectedDevicesModal({
                                 <span className="text-xs font-bold text-slate-800 line-through decoration-red-400 truncate max-w-[140px] sm:max-w-[180px]">
                                   {getDeviceDisplayName(dev)}
                                 </span>
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-red-100 text-red-700 uppercase shrink-0">
+                                <span className="px-1.5 py-0.2 rounded text-[0.6875rem] font-bold bg-red-100 text-red-700 uppercase shrink-0">
                                   Diblokir
                                 </span>
                               </div>
-                              <div className="mt-1 text-[11px] text-slate-500 font-mono">
+                              <div className="mt-1 text-[0.6875rem] text-slate-500 font-mono">
                                 <span className="text-slate-600 font-medium">{dev.ip_address || dev.mac_address}</span>
                               </div>
                             </div>
@@ -381,7 +381,7 @@ export function ConnectedDevicesModal({
                               onClick={() => handleRequestConfirm(dev)}
                               disabled={blockingMac === dev.mac_address}
                               title="Buka blokir perangkat ini agar dapat mengakses internet kembali"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold active:scale-95 transition cursor-pointer shadow-xs disabled:opacity-50 min-w-[84px] justify-center"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[0.6875rem] font-bold active:scale-95 transition cursor-pointer shadow-xs disabled:opacity-50 min-w-[84px] justify-center"
                             >
                               {blockingMac === dev.mac_address ? (
                                 <>
@@ -407,10 +407,10 @@ export function ConnectedDevicesModal({
               {offlineDevices.length > 0 && (
                 <div className="space-y-2 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between px-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    <span className="text-[0.6875rem] font-bold uppercase tracking-wider text-slate-400">
                       Riwayat Terhubung ({offlineDevices.length})
                     </span>
-                    <span className="text-[10px] text-slate-400">Pernah Tersambung</span>
+                    <span className="text-[0.6875rem] text-slate-400">Pernah Tersambung</span>
                   </div>
 
                   <div className="space-y-2 opacity-75">
@@ -428,7 +428,7 @@ export function ConnectedDevicesModal({
                               <div className="text-xs font-semibold text-slate-600 truncate max-w-[140px] sm:max-w-[180px]">
                                 {getDeviceDisplayName(dev)}
                               </div>
-                              <div className="mt-1 text-[11px] text-slate-400 font-mono">
+                              <div className="mt-1 text-[0.6875rem] text-slate-400 font-mono">
                                 <span>{dev.ip_address || dev.mac_address}</span>
                               </div>
                             </div>
@@ -440,7 +440,7 @@ export function ConnectedDevicesModal({
                               onClick={() => handleRequestConfirm(dev)}
                               disabled={blockingMac === dev.mac_address}
                               title="Blokir perangkat ini"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 text-[10px] font-bold transition cursor-pointer disabled:opacity-50 min-w-[66px] justify-center"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-red-50 text-slate-600 hover:text-red-600 text-[0.6875rem] font-bold transition cursor-pointer disabled:opacity-50 min-w-[66px] justify-center"
                             >
                               {blockingMac === dev.mac_address ? (
                                 <>
@@ -467,7 +467,7 @@ export function ConnectedDevicesModal({
           {/* Info Card di Bagian Bawah Modal */}
           <div className="p-3 rounded-2xl bg-blue-50/70 border border-blue-100 flex items-start gap-2 text-xs text-blue-900 leading-relaxed">
             <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-            <p className="text-[11px] text-blue-800">
+            <p className="text-[0.6875rem] text-blue-800">
               Jika menemukan perangkat asing mencurigakan yang tidak Anda kenal, segera ubah <b>Kata Sandi WiFi</b> Anda di menu WiFi.
             </p>
           </div>
@@ -491,7 +491,7 @@ export function ConnectedDevicesModal({
                   <h4 className="text-sm font-black text-slate-900 leading-tight">
                     {confirmModal.isBlocking ? 'Blokir Akses Perangkat?' : 'Buka Blokir Perangkat?'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 font-medium truncate">
+                  <p className="text-[0.6875rem] text-slate-500 font-medium truncate">
                     {getDeviceDisplayName(confirmModal.device)}
                   </p>
                 </div>
@@ -500,16 +500,16 @@ export function ConnectedDevicesModal({
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 mb-4 text-xs text-slate-600 leading-relaxed break-words">
                 {confirmModal.isBlocking ? (
                   <>
-                    Akses internet untuk perangkat <strong className="text-slate-800">{getDeviceDisplayName(confirmModal.device)}</strong> (<span className="font-mono text-[11px]">{confirmModal.device.mac_address}</span>) akan diputus secara langsung di modem.
+                    Akses internet untuk perangkat <strong className="text-slate-800">{getDeviceDisplayName(confirmModal.device)}</strong> (<span className="font-mono text-[0.6875rem]">{confirmModal.device.mac_address}</span>) akan diputus secara langsung di modem.
                   </>
                 ) : (
                   <>
-                    Perangkat <strong className="text-slate-800">{getDeviceDisplayName(confirmModal.device)}</strong> (<span className="font-mono text-[11px]">{confirmModal.device.mac_address}</span>) akan diizinkan kembali terhubung ke jaringan internet WiFi.
+                    Perangkat <strong className="text-slate-800">{getDeviceDisplayName(confirmModal.device)}</strong> (<span className="font-mono text-[0.6875rem]">{confirmModal.device.mac_address}</span>) akan diizinkan kembali terhubung ke jaringan internet WiFi.
                   </>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 items-stretch">
+              <div className="grid grid-cols-1 min-[300px]:grid-cols-2 gap-2 items-stretch">
                 <button
                   type="button"
                   onClick={() => setConfirmModal({ isOpen: false, device: null, isBlocking: true })}

@@ -174,42 +174,42 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
         customer={customer}
       >
         {/* Konten Hero Kondisi Perangkat di Area Biru */}
-        <div className="flex items-center gap-3 pt-1">
-          {/* Maskot Kiri Proporsional di Semua Ukuran HP */}
-          <div className="shrink-0 relative w-24 h-20 sm:w-28 sm:h-24 flex items-center justify-center">
+        <div className="flex items-center gap-2.5 min-[340px]:gap-3 pt-1">
+          {/* Maskot Kiri Adaptif (mengecil halus di 280px-339px agar tombol Uji Speed tidak pernah terpotong) */}
+          <div className="shrink-0 relative w-16 h-14 min-[340px]:w-24 min-[340px]:h-20 sm:w-28 sm:h-24 flex items-center justify-center">
             <div className="absolute inset-0 rounded-full bg-cyan-400/20 blur-xl pointer-events-none" />
             <div className="relative z-10 pointer-events-none select-none transition-transform hover:scale-105">
-              <PortalActiveMascot data={data} className="w-24 h-20 sm:w-28 sm:h-24 drop-shadow-lg" />
+              <PortalActiveMascot data={data} className="w-16 h-14 min-[340px]:w-24 min-[340px]:h-20 sm:w-28 sm:h-24 drop-shadow-lg" />
             </div>
           </div>
 
           {/* Judul + Subjudul + Tombol Uji Speed di Kanan */}
           <div className="flex-1 min-w-0">
-            <h2 className="text-base sm:text-lg font-extrabold text-white leading-tight tracking-tight truncate">
+            <h2 className="text-[clamp(1rem,4.5vw,1.125rem)] font-extrabold text-white leading-tight tracking-tight line-clamp-2">
               Kondisi Perangkat
             </h2>
-            <p className="text-[11px] sm:text-xs text-blue-100/90 mt-0.5 leading-snug">
+            <p className="text-[0.6875rem] sm:text-xs text-blue-100/90 mt-0.5 leading-snug">
               Status fisik &amp; performa modem
             </p>
 
             {/* Baris Display Hasil Speed Test + Tombol Uji Speed Bersanding */}
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 sm:gap-3">
+            <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-3">
               {/* Display Hasil Speed Test */}
               <div className="flex flex-col min-w-0">
-                <div className="flex items-center gap-1 text-[9px] font-bold text-cyan-200 uppercase tracking-tight">
+                <div className="flex items-center gap-1 text-[0.6875rem] font-bold text-cyan-200 uppercase tracking-tight">
                   <Gauge className="w-3 h-3 text-cyan-300 shrink-0" />
                   <span>Speed Test</span>
                 </div>
                 {lastSpeedTestData && lastSpeedTestData.download !== null ? (
                   <div className="text-xs font-bold font-mono text-white leading-none mt-0.5 whitespace-nowrap">
                     ↓{Number(lastSpeedTestData.download).toFixed(1)}{' '}
-                    <span className="text-[10px] text-cyan-200">
+                    <span className="text-[0.6875rem] text-cyan-200">
                       ↑{Number(lastSpeedTestData.upload).toFixed(1)}
                     </span>
                   </div>
                 ) : (
                   <div className="text-xs font-bold font-mono text-white leading-none mt-0.5 whitespace-nowrap">
-                    - <span className="text-[10px] text-blue-200 font-normal">Mbps</span>
+                    - <span className="text-[0.6875rem] text-blue-200 font-normal">Mbps</span>
                   </div>
                 )}
               </div>
@@ -232,15 +232,15 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
       <main className="scroll-area -mt-4 flex-1 overflow-y-auto relative z-10">
         <div className="px-3.5 pb-24 space-y-3.5">
 
-          {/* ═══ STATISTIK 2 KARTU SEJAJAR PUTIH ELEGAN (SUHU & REDAMAN) ═══ */}
-          <section className="grid grid-cols-2 gap-2.5">
+          {/* ═══ STATISTIK 2 KARTU SEJAJAR PUTIH ELEGAN (RUNTUH 1 KOLOM DI <340px) ═══ */}
+          <section className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2.5">
             {/* Kartu 1: Suhu ONT */}
-            <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 hover:border-slate-300 transition-all">
+            <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 hover:border-slate-300 transition-all min-w-0">
               <div className="flex items-center gap-1.5 mb-1.5">
                 <Thermometer className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Suhu ONT</p>
+                <p className="text-[0.6875rem] font-bold text-slate-400 uppercase tracking-widest">Suhu ONT</p>
               </div>
-              <p className="font-mono text-xl font-bold text-slate-900 leading-none">
+              <p className="font-mono text-[clamp(1.125rem,5vw,1.25rem)] font-bold text-slate-900 leading-none tabular-nums">
                 {suhuOntValue}<span className="text-xs text-slate-400 font-sans ml-0.5">°C</span>
               </p>
               <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden mt-2.5">
@@ -256,12 +256,12 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
             </div>
 
             {/* Kartu 2: Daya Terima */}
-            <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 hover:border-slate-300 transition-all">
+            <div className="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200/70 hover:border-slate-300 transition-all min-w-0">
               <div className="flex items-center gap-1.5 mb-1.5">
                 <Signal className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Daya Terima</p>
+                <p className="text-[0.6875rem] font-bold text-slate-400 uppercase tracking-widest">Daya Terima</p>
               </div>
-              <p className="font-mono text-xl font-bold text-slate-900 leading-none">
+              <p className="font-mono text-[clamp(1.125rem,5vw,1.25rem)] font-bold text-slate-900 leading-none tabular-nums">
                 {rxPowerValue}<span className="text-xs text-slate-400 font-sans ml-0.5">dBm</span>
               </p>
               <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden mt-2.5">
@@ -277,18 +277,18 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
             </div>
           </section>
 
-          {/* ═══ MENU LAYANAN (2 PILAR LAYANAN MODEM MANDIRI SIMETRIS) ═══ */}
+          {/* ═══ MENU LAYANAN (2 PILAR LAYANAN MODEM MANDIRI, RUNTUH 1 KOLOM DI <340px) ═══ */}
           <section className="bg-white rounded-2xl shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)] border border-slate-200/70 p-3.5 sm:p-4">
-            <div className="flex items-center justify-between mb-3 px-0.5">
+            <div className="flex items-center justify-between gap-2 mb-3 px-0.5">
               <h2 className="text-sm font-bold text-slate-900 tracking-tight">
                 Menu Layanan
               </h2>
-              <span className="text-xs font-semibold text-slate-500">
+              <span className="text-xs font-semibold text-slate-500 shrink-0">
                 Akses Cepat
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2.5">
               {/* 1. Perangkat Terhubung */}
               <button
                 type="button"
@@ -302,7 +302,7 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
                   <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight truncate">
                     Perangkat
                   </div>
-                  <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
+                  <div className="text-[0.6875rem] text-slate-500 font-medium mt-0.5 truncate">
                     Cek Terhubung
                   </div>
                 </div>
@@ -321,7 +321,7 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
                   <div className="text-xs font-bold text-slate-800 group-hover:text-blue-600 transition-colors tracking-tight truncate">
                     Kelola WiFi
                   </div>
-                  <div className="text-[10px] text-slate-500 font-medium mt-0.5 truncate">
+                  <div className="text-[0.6875rem] text-slate-500 font-medium mt-0.5 truncate">
                     Nama &amp; Sandi
                   </div>
                 </div>
@@ -329,8 +329,8 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
             </div>
           </section>
 
-          {/* ═══ SECTION: BENTO GRID 2-KOLOM SEIMBANG (KUOTA & TAGIHAN ANTI-OVERFLOW) ═══ */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 w-full">
+          {/* ═══ SECTION: BENTO GRID 2-KOLOM SEIMBANG (RUNTUH 1 KOLOM DI <340px) ═══ */}
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-2.5 sm:gap-3 w-full">
             {/* KARTU KIRI: Pemakaian Kuota */}
             <div className="min-w-0 bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/70 flex flex-col justify-between overflow-hidden shadow-[0_4px_20px_-4px_rgba(15,23,42,0.06)]">
               <h3 className="text-xs sm:text-sm font-bold text-slate-900 tracking-tight truncate">
@@ -380,10 +380,10 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="font-mono text-lg sm:text-xl font-bold text-slate-900 leading-none tabular-nums truncate">
+                  <div className="font-mono text-[clamp(1.125rem,5vw,1.25rem)] font-bold text-slate-900 leading-none tabular-nums truncate">
                     {kuotaDisplay.value}
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-medium text-slate-500 leading-tight mt-1 truncate">
+                  <div className="text-[0.6875rem] font-medium text-slate-500 leading-tight mt-1 truncate">
                     {kuotaDisplay.unit} Terpakai
                   </div>
                 </div>
@@ -393,7 +393,7 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
               <button
                 type="button"
                 onClick={() => onNavigate('kuota')}
-                className="w-full inline-flex items-center justify-between gap-1 text-[11px] sm:text-xs font-semibold text-blue-600 hover:text-blue-700 active:scale-98 transition pt-2 border-t border-slate-100 cursor-pointer text-left"
+                className="w-full inline-flex items-center justify-between gap-1 text-[0.6875rem] sm:text-xs font-semibold text-blue-600 hover:text-blue-700 active:scale-98 transition pt-2 border-t border-slate-100 cursor-pointer text-left"
               >
                 <span className="truncate">Detail Kuota</span>
                 <ChevronRight className="w-3.5 h-3.5 stroke-[2.2] shrink-0" />
@@ -404,12 +404,12 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
             <div
               className="min-w-0 relative bg-blue-600 rounded-2xl p-3 sm:p-3.5 flex flex-col justify-between overflow-hidden shadow-xs text-white"
               style={{
-                clipPath: "polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%)",
+                clipPath: "polygon(0 0, calc(100% - 1.5rem) 0, 100% 1.5rem, 100% 100%, 0 100%)",
               }}
             >
               {/* Elemen Lipatan Kertas (Folded Flap) di Pojok Kanan Atas */}
               <div
-                className="absolute top-0 right-0 w-[22px] h-[22px] bg-blue-800 rounded-bl-lg pointer-events-none"
+                className="absolute top-0 right-0 w-6 h-6 bg-blue-800 rounded-bl-lg pointer-events-none"
                 style={{
                   clipPath: "polygon(0 0, 0 100%, 100% 100%)",
                 }}
@@ -420,13 +420,13 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
                 <h3 className="text-xs sm:text-sm font-bold text-white tracking-tight truncate">
                   Tagihan Iuran
                 </h3>
-                <p className="text-[11px] sm:text-xs font-medium text-blue-100 mt-0.5 truncate">
+                <p className="text-[0.6875rem] sm:text-xs font-medium text-blue-100 mt-0.5 truncate">
                   {customer.status_pembayaran === 'BELUM_BAYAR' || customer.status_tagihan === 'MENUNGGAK'
                     ? 'Belum Dibayar'
                     : 'Sudah Lunas'}
                 </p>
 
-                <div className="font-mono text-base sm:text-xl font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate">
+                <div className="font-mono text-[clamp(1rem,4.5vw,1.25rem)] font-bold text-white tracking-tight tabular-nums mt-2 mb-2 truncate">
                   Rp {Number(customer.harga_paket || 150000).toLocaleString('id-ID')}
                 </div>
               </div>
@@ -435,7 +435,7 @@ export function PortalDashboardTab({ data, onNavigate, onOpenNotifications , has
               <button
                 type="button"
                 onClick={() => onNavigate('pembayaran')}
-                className="w-full bg-white hover:bg-blue-50 active:scale-[0.99] transition-all text-blue-900 font-bold text-[11px] sm:text-xs py-2 px-2.5 sm:px-3 rounded-xl cursor-pointer text-center shadow-xs whitespace-nowrap"
+                className="w-full bg-white hover:bg-blue-50 active:scale-[0.99] transition-all text-blue-900 font-bold text-[0.6875rem] sm:text-xs py-2 px-2.5 sm:px-3 rounded-xl cursor-pointer text-center shadow-xs whitespace-nowrap"
               >
                 Detail Tagihan
               </button>

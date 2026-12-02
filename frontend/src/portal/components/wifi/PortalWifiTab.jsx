@@ -340,7 +340,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                       <span>Tidak Tersambung</span>
                     </span>
                     {needsLocationGps && (
-                      <span className="text-[11px] text-slate-500 text-right">
+                      <span className="text-[0.6875rem] text-slate-500 text-right">
                         Aktifkan Lokasi (GPS) HP untuk verifikasi WiFi
                       </span>
                     )}
@@ -354,15 +354,15 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
               <button
                 type="button"
                 onClick={openDevicesModal}
-                className="w-full py-2.5 px-3 rounded-lg bg-blue-50/70 hover:bg-blue-100/70 text-blue-700 text-xs font-semibold flex items-center justify-between transition active:scale-[0.98] cursor-pointer"
+                className="w-full py-2.5 px-3 rounded-lg bg-blue-50/70 hover:bg-blue-100/70 text-blue-700 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 transition active:scale-[0.98] cursor-pointer text-left"
               >
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <div className="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center shrink-0">
                     <Smartphone className="w-3.5 h-3.5" />
                   </div>
-                  <span>Lihat Siapa Saja Yang Terhubung</span>
+                  <span className="leading-snug">Lihat Siapa Saja Yang Terhubung</span>
                 </div>
-                <span className="text-[11px] font-bold text-blue-700">
+                <span className="text-[0.6875rem] font-bold text-blue-700 shrink-0 whitespace-nowrap">
                   Cek Sekarang →
                 </span>
               </button>
@@ -383,7 +383,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                 </div>
                 <div>
                   <h3 className="text-xs font-bold text-slate-900 leading-tight">Ubah Nama &amp; Kata Sandi WiFi</h3>
-                  <p className="text-[11px] text-slate-500 font-medium">Pengaturan mandiri SSID dan kata sandi modem</p>
+                  <p className="text-[0.6875rem] text-slate-500 font-medium">Pengaturan mandiri SSID dan kata sandi modem</p>
                 </div>
               </div>
               <div className="w-7 h-7 rounded-lg bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
@@ -509,7 +509,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                           className="w-full h-full"
                         />
                       </div>
-                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[10px] sm:text-[11px] font-black uppercase tracking-wider mb-2">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-800 text-[0.6875rem] sm:text-[0.6875rem] font-black uppercase tracking-wider mb-2">
                         <ShieldCheck className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                         <span>Proteksi Keamanan WiFi</span>
                       </div>
@@ -519,7 +519,7 @@ export function PortalWifiTab({ customer, dashboardData, onNavigate, onOpenNotif
                       <p className="text-xs text-gray-600 max-w-xs leading-relaxed mb-4 font-normal">
                         Jalur 1: Sambungkan HP ke WiFi rumah ini lalu cek ulang sambungan. Jalur 2: Jika internet/modem rumah sedang mati, gunakan data seluler untuk melapor gangguan.
                       </p>
-                      <div className={`grid ${onNavigate ? 'grid-cols-2' : 'grid-cols-1'} gap-2 items-stretch w-full max-w-xs`}>
+                      <div className={`grid ${onNavigate ? 'grid-cols-1 min-[320px]:grid-cols-2' : 'grid-cols-1'} gap-2 items-stretch w-full max-w-xs`}>
                         <button
                           type="button"
                           onClick={fetchWifiDetails}

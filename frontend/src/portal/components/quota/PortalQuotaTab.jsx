@@ -129,10 +129,10 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
               </span>
             </div>
 
-            {/* Angka + progress bar pemakaian */}
+            {/* Angka + progress bar pemakaian (clamp cair) */}
             <div className="p-4 bg-white">
-              <div className="flex items-baseline gap-1.5">
-                <span className="text-3xl sm:text-4xl font-bold tracking-tight font-mono text-slate-900">
+              <div className="flex items-baseline gap-1.5 flex-wrap">
+                <span className="text-[clamp(1.75rem,8vw,2.25rem)] font-bold tracking-tight font-mono text-slate-900 tabular-nums">
                   {totalDisplay.value}
                 </span>
                 <span className="text-sm font-semibold text-slate-500">{totalDisplay.unit} Terpakai</span>
@@ -187,7 +187,7 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
 
                 return (
                   <div key={idx} className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1.5">
-                    <span className="text-[10px] sm:text-[11px] font-bold text-slate-800 font-mono leading-none truncate max-w-full">
+                    <span className="text-[0.6875rem] sm:text-[0.6875rem] font-bold text-slate-800 font-mono leading-none truncate max-w-full">
                       {valLabel}
                     </span>
                     <div className="w-full flex-1 max-h-[86px] flex items-end justify-center">
@@ -199,7 +199,7 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
                         }}
                       />
                     </div>
-                    <span className="text-[10px] sm:text-[11px] font-medium text-slate-500 font-mono leading-none">
+                    <span className="text-[0.6875rem] sm:text-[0.6875rem] font-medium text-slate-500 font-mono leading-none">
                       {dayLabel}
                     </span>
                   </div>

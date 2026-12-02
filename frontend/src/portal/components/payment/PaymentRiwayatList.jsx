@@ -106,7 +106,7 @@ export function PaymentRiwayatList({ riwayat, memuatRiwayat }) {
               <button
                 type="button"
                 onClick={() => handleYearChange('semua')}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-bold transition-all cursor-pointer whitespace-nowrap ${
                   filterYear === 'semua'
                     ? 'bg-blue-600 text-white shadow-xs'
                     : 'bg-gray-100 text-gray-600 hover:text-gray-900 hover:bg-gray-200/70'
@@ -121,7 +121,7 @@ export function PaymentRiwayatList({ riwayat, memuatRiwayat }) {
                     key={y}
                     type="button"
                     onClick={() => handleYearChange(y)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-bold transition-all cursor-pointer whitespace-nowrap ${
                       filterYear === y
                         ? 'bg-blue-600 text-white shadow-xs'
                         : 'bg-gray-100 text-gray-600 hover:text-gray-900 hover:bg-gray-200/70'
@@ -145,18 +145,18 @@ export function PaymentRiwayatList({ riwayat, memuatRiwayat }) {
                   <p className="text-xs font-black text-gray-900 truncate">
                     {periodeTeks(inv.billing_period) || inv.number}
                   </p>
-                  <p className="text-[11px] text-gray-500 mt-0.5 truncate font-medium flex items-center gap-1.5">
+                  <p className="text-[0.6875rem] text-gray-500 mt-0.5 truncate font-medium flex items-center gap-1.5">
                     <span>{inv.number}</span>
                     <span>·</span>
                     <span>{jenisTagihanTeks(inv.type)}</span>
                   </p>
                   <div className="flex items-center gap-2 mt-1.5">
-                    <span className="inline-flex items-center gap-1 text-emerald-700 text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1 text-emerald-700 text-[0.6875rem] font-bold">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>Lunas</span>
                     </span>
                     {inv.payment?.method_label && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-gray-500 font-medium">
+                      <span className="inline-flex items-center gap-1 text-[0.6875rem] text-gray-500 font-medium">
                         {renderMetodeIcon(inv.payment.method)}
                         <span>{inv.payment.method_label}</span>
                       </span>
@@ -168,7 +168,7 @@ export function PaymentRiwayatList({ riwayat, memuatRiwayat }) {
                   <p className="text-xs font-black text-gray-900 font-mono">
                     {rupiah(inv.payment?.amount ?? inv.total)}
                   </p>
-                  <p className="text-[10px] text-gray-500 mt-0.5 font-medium">
+                  <p className="text-[0.6875rem] text-gray-500 mt-0.5 font-medium">
                     {tanggalTeks(inv.payment?.date)}
                   </p>
                 </div>

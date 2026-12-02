@@ -295,10 +295,10 @@ export function PortalResetPasswordView({ onBackToLogin }) {
                       Permintaan reset kata sandi untuk pelanggan <strong className="text-slate-800 font-bold">{submittedData?.nama || 'Anda'}</strong> telah masuk ke antrean Tim Admin NOC.
                     </p>
                     <div className="mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200/90 text-left space-y-1 text-xs text-slate-700">
-                      <div className="font-bold text-slate-800 text-[11px] uppercase tracking-wide">
+                      <div className="font-bold text-slate-800 text-[0.6875rem] uppercase tracking-wide">
                         Langkah Selanjutnya:
                       </div>
-                      <p className="text-[11px] text-slate-600 leading-relaxed">
+                      <p className="text-[0.6875rem] text-slate-600 leading-relaxed">
                         Admin NOC TeknoIndonet akan segera mengirimkan kata sandi baru ke nomor WhatsApp Anda:
                       </p>
                       <div className="text-xs font-mono font-bold text-blue-700 bg-white p-2 rounded-lg border border-blue-200 inline-block mt-1">
@@ -331,7 +331,7 @@ export function PortalResetPasswordView({ onBackToLogin }) {
             </div>
 
             {/* Footer copyright */}
-            <div className="pt-3 pb-1 text-center text-[10px] text-slate-400 font-mono shrink-0">
+            <div className="pt-3 pb-1 text-center text-[0.6875rem] text-slate-400 font-mono shrink-0">
               &copy; 2026 MyTekno - Layanan Mandiri Pelanggan TeknoIndonet
             </div>
           </div>

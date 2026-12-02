@@ -48,7 +48,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                 <h3 id="portal-legal-modal-title" className="text-xs font-bold text-slate-900 leading-tight">
                   {activeTab === 'privasi' ? 'Kebijakan Privasi & Izin' : 'Syarat & Ketentuan'}
                 </h3>
-                <p className="text-[11px] text-slate-500 font-normal mt-0.5">MyTekno Customer Care</p>
+                <p className="text-[0.6875rem] text-slate-500 font-normal mt-0.5">MyTekno Customer Care</p>
               </div>
               <button
                 type="button"
@@ -62,11 +62,11 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
 
             {/* Segmented Tab Switcher (Editorial Neutral Minimalist) */}
             <div className="px-4 pt-2.5 pb-2 bg-slate-50/50 border-b border-slate-100 shrink-0">
-              <div className="grid grid-cols-2 items-stretch p-0.5 bg-slate-200/60 rounded-lg text-xs">
+              <div className="grid grid-cols-1 min-[300px]:grid-cols-2 items-stretch p-0.5 bg-slate-200/60 rounded-lg text-xs">
                 <button
                   type="button"
                   onClick={() => setActiveTab('privasi')}
-                  className={`py-1.5 px-2 rounded-md transition cursor-pointer text-[11px] sm:text-xs font-medium text-center whitespace-nowrap ${
+                  className={`py-1.5 px-2 rounded-md transition cursor-pointer text-[0.6875rem] sm:text-xs font-medium text-center whitespace-nowrap ${
                     activeTab === 'privasi'
                       ? 'bg-white text-slate-900 font-semibold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -77,7 +77,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                 <button
                   type="button"
                   onClick={() => setActiveTab('syarat')}
-                  className={`py-1.5 px-2 rounded-md transition cursor-pointer text-[11px] sm:text-xs font-medium text-center whitespace-nowrap ${
+                  className={`py-1.5 px-2 rounded-md transition cursor-pointer text-[0.6875rem] sm:text-xs font-medium text-center whitespace-nowrap ${
                     activeTab === 'syarat'
                       ? 'bg-white text-slate-900 font-semibold shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
@@ -97,7 +97,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                     <p className="font-semibold text-slate-900 text-xs mb-0.5">
                       Transparansi Data &amp; Sensor
                     </p>
-                    <p className="text-[11.5px] text-slate-500 leading-snug">
+                    <p className="text-xs text-slate-500 leading-snug">
                       Kami hanya meminta izin perangkat yang esensial untuk kebutuhan operasional layanan internet rumah Anda.
                     </p>
                   </div>
@@ -109,10 +109,10 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         1. Izin Lokasi Presisi (GPS)
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         <strong className="text-slate-700">Tujuan:</strong> Memetakan titik fisik rumah pelanggan pada sistem NOC TeknoGuard saat terhubung ke WiFi rumah.
                       </p>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                      <p className="text-[0.6875rem] text-slate-500 leading-relaxed">
                         Aplikasi tidak melacak lokasi di latar belakang saat aplikasi ditutup. Koordinat hanya digunakan agar teknisi cepat sampai saat terjadi gangguan kabel fisik atau redaman drop.
                       </p>
                     </article>
@@ -122,10 +122,10 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         2. Izin Akses Galeri dan Kamera
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         <strong className="text-slate-700">Tujuan:</strong> Mengambil atau mengganti foto profil akun MyTekno serta melampirkan foto bukti pembayaran tagihan.
                       </p>
-                      <p className="text-[11px] text-slate-500 leading-relaxed">
+                      <p className="text-[0.6875rem] text-slate-500 leading-relaxed">
                         Aplikasi tidak membaca atau memindai berkas foto pribadi lainnya di penyimpanan perangkat Anda.
                       </p>
                     </article>
@@ -135,7 +135,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         3. Data Transaksi Pembayaran
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         Nomor Virtual Account dan riwayat tagihan diproses dengan protokol HTTPS resmi. MyTekno tidak menyimpan nomor kartu kredit atau PIN perbankan pribadi Anda.
                       </p>
                     </article>
@@ -145,7 +145,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         4. Perlindungan Data Akun (UU PDP)
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         Nomor WhatsApp hanya digunakan untuk verifikasi login resmi dan notifikasi operasional internet. Kata sandi dienkripsi dengan standar <em>cryptographic hash</em>. Data Anda tidak diperjualbelikan kepada pihak ketiga.
                       </p>
                     </article>
@@ -158,7 +158,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                     <p className="font-semibold text-slate-900 text-xs mb-0.5">
                       Ketentuan Penggunaan Layanan
                     </p>
-                    <p className="text-[11.5px] text-slate-500 leading-snug">
+                    <p className="text-xs text-slate-500 leading-snug">
                       Ketentuan ini mengatur tata tertib berlangganan internet serta hak dan kewajiban pelanggan resmi.
                     </p>
                   </div>
@@ -169,7 +169,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         Pasal 1: Layanan Sambungan Internet
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         Penyedia layanan menyediakan sambungan internet tanpa batas (unlimited) sesuai paket bandwidth yang dipilih pada formulir pemasangan.
                       </p>
                     </article>
@@ -178,7 +178,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         Pasal 2: Pemantauan Daya Optik dan Pemeliharaan
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         Sistem EdTeknoGuard memantau daya redaman optik modem ONT secara berkala untuk mencegah terjadinya sinyal putus (LOS). Tim teknisi berhak melakukan pengecekan kabel fisik demi menjaga kualitas koneksi.
                       </p>
                     </article>
@@ -187,7 +187,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         Pasal 3: Tagihan dan Pembayaran
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         Pelanggan berkewajiban membayar tagihan bulanan sebelum tanggal jatuh tempo. Keterlambatan pembayaran setelah masa tenggang dapat mengakibatkan isolir sementara hingga tagihan dilunasi.
                       </p>
                     </article>
@@ -196,7 +196,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         Pasal 4: Tanggung Jawab Perangkat ONT
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         Modem ONT dan adaptor listrik merupakan aset operasional penyedia layanan. Pelanggan wajib menjaga fisik perangkat dan tidak memindahtangankannya tanpa persetujuan resmi.
                       </p>
                     </article>
@@ -205,7 +205,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
                       <h4 className="font-semibold text-slate-900 text-xs">
                         Pasal 5: Pelaporan Kendala Mandiri
                       </h4>
-                      <p className="text-[11.5px] text-slate-600 leading-relaxed">
+                      <p className="text-xs text-slate-600 leading-relaxed">
                         Pelanggan dapat membuat tiket pengaduan secara mandiri melalui aplikasi MyTekno. Tim teknisi akan merespons sesuai antrean dan prioritas gangguan di lapangan.
                       </p>
                     </article>
@@ -216,7 +216,7 @@ export function PortalLegalModal({ isOpen, onClose, initialTab = 'privasi' }) {
 
             {/* Modal Footer */}
             <div className="px-4 py-3 border-t border-slate-100 bg-white flex items-center justify-between gap-2 shrink-0 font-sans">
-              <span className="text-[11px] text-slate-400 font-normal truncate">
+              <span className="text-[0.6875rem] text-slate-400 font-normal truncate">
                 Pembaruan: November 2026
               </span>
               <button

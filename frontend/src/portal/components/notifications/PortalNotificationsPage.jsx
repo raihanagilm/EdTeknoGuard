@@ -37,16 +37,16 @@ function NotificationCardItem({ item, isRead, onCardClick, onActionClick, onDele
       }`}
     >
       {/* Baris Atas: Judul Kategori & Status Bersih (Tanpa Box) + Tombol Hapus */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className={`text-xs truncate ${isRead ? 'font-medium text-slate-600' : 'font-bold text-slate-900'}`}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <span className={`text-xs line-clamp-2 break-words ${isRead ? 'font-medium text-slate-600' : 'font-bold text-slate-900'}`}>
             {item.title}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
           <span
-            className={`text-[10px] font-medium inline-flex items-center gap-1 tracking-normal ${
+            className={`text-[0.6875rem] font-medium inline-flex items-center gap-1 tracking-normal ${
               isRead ? 'opacity-65' : ''
             } ${getStatusColor()}`}
           >
@@ -83,7 +83,7 @@ function NotificationCardItem({ item, isRead, onCardClick, onActionClick, onDele
       </p>
 
       {/* Baris Bawah: Waktu & Link Aksi (Sans-serif Murni, Tanpa Fake Monospace) */}
-      <div className="pt-1 flex items-center justify-between text-[11px] font-sans">
+      <div className="pt-1 flex items-center justify-between text-[0.6875rem] font-sans">
         <span className={`flex items-center gap-1 ${isRead ? 'text-slate-400' : 'text-slate-500'}`}>
           <Clock className="w-3 h-3 text-slate-400 shrink-0" />
           <span>{item.timestamp}</span>
@@ -494,7 +494,7 @@ export function PortalNotificationsPage({
           <div className="absolute top-10 left-10 w-28 h-28 bg-indigo-400/15 rounded-full blur-xl pointer-events-none" />
         </div>
 
-        <div className="relative px-4 sm:px-5 pt-4 pb-20 sm:pb-22 flex items-center justify-between gap-3">
+        <div className="relative px-4 sm:px-5 pt-[max(env(safe-area-inset-top,0px),1rem)] pb-20 sm:pb-22 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <button
               type="button"
@@ -626,7 +626,7 @@ export function PortalNotificationsPage({
                 Pemberitahuan <strong className="text-gray-800 font-semibold">{notifToDelete.title}</strong> akan disembunyikan dari riwayat Anda.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 items-stretch pt-1">
+            <div className="grid grid-cols-1 min-[300px]:grid-cols-2 gap-2 items-stretch pt-1">
               <button
                 type="button"
                 onClick={() => setNotifToDelete(null)}
@@ -670,7 +670,7 @@ export function PortalNotificationsPage({
                 Seluruh pemberitahuan yang sudah dibaca akan dihapus dari daftar Anda.
               </p>
             </div>
-            <div className="grid grid-cols-2 gap-2 items-stretch pt-1">
+            <div className="grid grid-cols-1 min-[300px]:grid-cols-2 gap-2 items-stretch pt-1">
               <button
                 type="button"
                 onClick={() => setShowClearAllModal(false)}

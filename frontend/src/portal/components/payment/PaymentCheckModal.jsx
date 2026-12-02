@@ -140,7 +140,7 @@ export function PaymentCheckModal({ invoiceId, onTutup, onLunas }) {
                   Status Pembayaran
                 </h3>
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight">
+              <p className="text-[0.6875rem] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight">
                 Pemeriksaan otomatis via Bank Virtual Account
               </p>
             </div>
@@ -168,7 +168,7 @@ export function PaymentCheckModal({ invoiceId, onTutup, onLunas }) {
           {/* Info Card Keamanan */}
           <div className="w-full mt-4 p-3 rounded-xl bg-blue-50/70 border border-blue-100 flex items-start gap-2.5 text-left">
             <ShieldCheck className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-            <p className="text-[11px] text-blue-900 leading-relaxed font-medium">
+            <p className="text-[0.6875rem] text-blue-900 leading-relaxed font-medium">
               Sistem memverifikasi pelunasan secara otomatis dengan jaringan bank mitra tanpa perlu upload bukti transfer fisik.
             </p>
           </div>

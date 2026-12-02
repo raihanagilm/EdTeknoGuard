@@ -339,7 +339,7 @@ export function PortalLoginView({ onLoginSuccess, onGoToReset }) {
                     <Info className="w-3.5 h-3.5 text-blue-600 shrink-0" />
                     <span>Informasi Akun Pelanggan</span>
                   </div>
-                  <div className="flex items-center gap-1 text-[11px] text-slate-500">
+                  <div className="flex items-center gap-1 text-[0.6875rem] text-slate-500">
                     <span>{isInfoExpanded ? 'Tutup' : 'Lihat'}</span>
                     <ChevronDown
                       className={`w-3.5 h-3.5 transition-transform duration-200 ${
@@ -361,7 +361,7 @@ export function PortalLoginView({ onLoginSuccess, onGoToReset }) {
                 )}
               </div>
               {/* Disclaimer Syarat & Privasi */}
-              <div className="pt-2 text-center text-[10.5px] text-slate-500 leading-normal">
+              <div className="pt-2 text-center text-[0.6875rem] text-slate-500 leading-normal">
                 Dengan masuk, Anda menyetujui{' '}
                 <button
                   type="button"
@@ -383,7 +383,7 @@ export function PortalLoginView({ onLoginSuccess, onGoToReset }) {
             </div>
 
             {/* Footer copyright */}
-            <div className="pt-2 pb-1 text-center text-[10px] text-slate-400 font-mono shrink-0">
+            <div className="pt-2 pb-1 text-center text-[0.6875rem] text-slate-400 font-mono shrink-0">
               &copy; 2026 MyTekno - Portal Layanan Mandiri Pelanggan
             </div>
           </div>

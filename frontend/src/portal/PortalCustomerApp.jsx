@@ -488,7 +488,7 @@ export function PortalCustomerApp() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f3f4f6] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-[#f3f4f6] flex items-center justify-center">
         <PortalSemanticSkeleton tab="app" />
       </div>
     );
@@ -527,7 +527,7 @@ export function PortalCustomerApp() {
   const validPortalTabs = ['beranda', 'kendala', 'wifi', 'kuota', 'profil', 'pembayaran', 'notifikasi'];
   if (!validPortalTabs.includes(activeTab)) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-[#ecfeff] via-[#f0f9ff] to-[#e0f2fe] flex flex-col justify-between p-4 text-slate-900 font-sans antialiased">
+      <div className="min-h-[100dvh] bg-gradient-to-br from-[#ecfeff] via-[#f0f9ff] to-[#e0f2fe] flex flex-col justify-between p-4 text-slate-900 font-sans antialiased">
         <div className="flex-1 flex items-center justify-center">
           <PortalErrorView
             errorCode={404}
@@ -537,7 +537,7 @@ export function PortalCustomerApp() {
             onBackToHome={() => switchTab('beranda')}
           />
         </div>
-        <div className="py-4 text-center text-[11px] text-slate-500 font-mono">
+        <div className="py-4 text-center text-[0.6875rem] text-slate-500 font-mono">
           &copy; 2026 MyTekno - Layanan Mandiri Pelanggan Internet
         </div>
       </div>

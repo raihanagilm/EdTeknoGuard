@@ -220,23 +220,23 @@ export function PortalPaymentTab({
           {/* ═══ KARTU 1: KARTU UTAMA TAGIHAN AKTIF & METODE BAYAR ═══ */}
           {(!memuatTagihan || tagihan) && !galatTagihan && (
             <section className="bg-white rounded-xl shadow-xs overflow-hidden border border-slate-200/90">
-              {/* Card Header dengan Switcher Sub-Tab yang Jelas */}
-              <div className="p-3 sm:p-3.5 border-b border-slate-100 flex items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2.5">
+              {/* Card Header dengan Switcher Sub-Tab yang Runtuh Rapi di <340px (Anti Terpotong 280px) */}
+              <div className="p-3 sm:p-3.5 border-b border-slate-100 flex flex-col min-[340px]:flex-row min-[340px]:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                     <ReceiptText className="w-4 h-4" />
                   </div>
-                  <span className="text-xs font-bold text-slate-900 leading-tight">
+                  <span className="text-xs font-bold text-slate-900 leading-tight truncate">
                     {subTab === 'tagihan' ? 'Rincian Tagihan' : 'Riwayat Bayar'}
                   </span>
                 </div>
 
                 {/* Sub-tab Pill Switcher Terpadu */}
-                <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 shrink-0">
+                <div className="grid grid-cols-2 min-[340px]:flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200 shrink-0 w-full min-[340px]:w-auto">
                   <button
                     type="button"
                     onClick={() => setSubTab('tagihan')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer text-center whitespace-nowrap ${
                       subTab === 'tagihan' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -245,7 +245,7 @@ export function PortalPaymentTab({
                   <button
                     type="button"
                     onClick={() => setSubTab('riwayat')}
-                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer text-center whitespace-nowrap ${
                       subTab === 'riwayat' ? 'bg-white text-blue-600 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -259,9 +259,9 @@ export function PortalPaymentTab({
                 <div className="p-4 bg-white">
                   {activeBill ? (
                     <>
-                      {/* Angka Nominal Besar (Pola Bersih Menu Kuota) */}
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-3xl sm:text-4xl font-black tracking-tight font-mono text-blue-600">
+                      {/* Angka Nominal Besar Cair (clamp) */}
+                      <div className="flex items-baseline gap-1.5 min-w-0">
+                        <span className="text-[clamp(1.5rem,7.5vw,2.25rem)] font-black tracking-tight font-mono text-blue-600 tabular-nums break-words">
                           {rupiah(activeBill.total)}
                         </span>
                       </div>
@@ -305,11 +305,11 @@ export function PortalPaymentTab({
                               <Landmark className="w-4 h-4 text-blue-600 shrink-0" />
                               <span className="truncate">Pilih Bank Pembayaran (Virtual Account)</span>
                             </p>
-                            <span className="text-[10px] font-bold text-gray-500 shrink-0 whitespace-nowrap">
+                            <span className="text-[0.6875rem] font-bold text-gray-500 shrink-0 whitespace-nowrap">
                               {availableChannels.length} Bank
                             </span>
                           </div>
-                          <p className="text-[11px] text-gray-500 font-medium leading-relaxed">
+                          <p className="text-[0.6875rem] text-gray-500 font-medium leading-relaxed">
                             Nomor Virtual Account siap disalin. Cukup bayar ke salah satu bank tempat rekening Anda:
                           </p>
 
@@ -336,7 +336,7 @@ export function PortalPaymentTab({
                             <p className="font-bold text-slate-900 leading-tight">
                               Pembayaran Belum Menggunakan Virtual Account
                             </p>
-                            <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                            <p className="text-[0.6875rem] text-slate-600 leading-relaxed font-medium">
                               {tagihan?.message || 'Pembayaran via Virtual Account otomatis belum aktif untuk kantor cabang ini.'} Rincian tagihan Anda tetap tercatat resmi. Untuk pembayaran atau informasi nomor rekening transfer bank, silakan hubungi admin / kasir kantor melalui WhatsApp.
                             </p>
                           </div>
@@ -417,16 +417,16 @@ export function PortalPaymentTab({
                       <p className="text-xs font-bold text-slate-900 truncate">
                         {periodeTeks(inv.billing_period) || inv.number}
                       </p>
-                      <p className="text-[11px] text-slate-500 mt-0.5 font-medium">
+                      <p className="text-[0.6875rem] text-slate-500 mt-0.5 font-medium">
                         {jenisTagihanTeks(inv.type)} · Jatuh tempo {tanggalTeks(inv.due_date)}
                       </p>
                       {inv.overdue ? (
-                        <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-amber-600">
+                        <span className="inline-flex items-center gap-1 mt-1 text-[0.6875rem] font-bold text-amber-600">
                           <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                           <span>Terlambat</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium text-slate-500">
+                        <span className="inline-flex items-center gap-1 mt-1 text-[0.6875rem] font-medium text-slate-500">
                           <Clock className="w-3.5 h-3.5 text-slate-400" />
                           <span>Belum Dibayar</span>
                         </span>

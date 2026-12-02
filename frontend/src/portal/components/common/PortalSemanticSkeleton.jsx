@@ -1,4 +1,4 @@
-﻿import React from 'react';
+import React from 'react';
 
 /**
  * PortalSemanticSkeleton
@@ -14,7 +14,7 @@ export function PortalSemanticSkeleton({ tab = 'beranda' }) {
   // Skeleton Khusus Inisialisasi Aplikasi (App Shell)
   if (tab === 'app') {
     return (
-      <div className="w-full max-w-[440px] mx-auto min-h-screen bg-[#f3f4f6] flex flex-col justify-between shadow-2xl relative animate-pulse">
+      <div className="w-full max-w-[440px] mx-auto min-h-[100dvh] bg-[#f3f4f6] flex flex-col justify-between shadow-2xl relative animate-pulse">
         {/* Header Skeleton */}
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 px-5 pt-6 pb-12 rounded-b-[2rem]">
           <div className="flex items-center justify-between">
@@ -41,7 +41,7 @@ export function PortalSemanticSkeleton({ tab = 'beranda' }) {
           </div>
 
           {/* Card 2: Metrics Grid */}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 min-[340px]:grid-cols-2 gap-3">
             <div className="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2">
               <div className="w-14 h-3 bg-gray-200 rounded-full" />
               <div className="w-20 h-6 bg-gray-200 rounded-lg" />
