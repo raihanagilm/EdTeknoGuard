@@ -56,6 +56,7 @@ class TenantDatabaseManager:
             ("password_portal", "ALTER TABLE pelanggan ADD COLUMN password_portal VARCHAR(100) NULL;"),
             ("billing_mode", "ALTER TABLE pelanggan ADD COLUMN billing_mode VARCHAR(20) NULL, ADD INDEX ix_pelanggan_billing_mode (billing_mode);"),
             ("billing_cache_json", "ALTER TABLE pelanggan ADD COLUMN billing_cache_json TEXT NULL;"),
+            ("fcm_token_hash", "ALTER TABLE pelanggan ADD COLUMN fcm_token_hash CHAR(64) NULL, ADD INDEX ix_pelanggan_fcm_token_hash (fcm_token_hash);"),
         ]
         with engine.connect() as conn:
             for col_name, alter_sql in column_specs:
@@ -64,6 +65,15 @@ class TenantDatabaseManager:
                     conn.execute(text(alter_sql))
                     conn.commit()
                     logger.info(f"[TENANT_DB] Kolom '{col_name}' berhasil ditambahkan ke '{db_name}'.pelanggan")
+            conn.execute(
+                text(
+                    "UPDATE pelanggan "
+                    "SET fcm_token_hash = SHA2(TRIM(fcm_token), 256) "
+                    "WHERE fcm_token IS NOT NULL AND TRIM(fcm_token) <> '' "
+                    "AND (fcm_token_hash IS NULL OR fcm_token_hash <> SHA2(TRIM(fcm_token), 256))"
+                )
+            )
+            conn.commit()
 
     @classmethod
     def get_engine_for_kantor(cls, kode_kantor: Optional[str]):

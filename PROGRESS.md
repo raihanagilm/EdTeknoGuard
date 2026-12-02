@@ -1,12 +1,15 @@
 # PROGRESS.md — Status Pelacakan Sesi & Keberlanjutan Sistem
 
 ## Current State
-- Last commit: 8bbfdd9
-- Test status: passing (74 offline unit & performance pytest passed; Vite production build `index-CfiFWQKZ.js` & `oxlint src` 0 errors)
-- Active module: Perbaikan Lock Wait FCM (A1) + Penataan Nginx HTTP/2 VPS
+- Last commit: 9d9892b
+- Test status: passing (75 offline unit & performance pytest passed; Vite production build `index-CfiFWQKZ.js` & `oxlint src` 0 errors)
+- Active module: Kolom Hash SHA-256 Terindeks `fcm_token_hash` (A2)
 - Baseline: Green
 
 ## In Progress
+- Selesai & Terverifikasi (PASS) — Indeks Hash Token FCM A2:
+  - **Kolom & Indeks `fcm_token_hash` ([models.py](file:///d:/databaru/Magang/EdTeknoGuard/app/db/models.py), [tenant_database.py](file:///d:/databaru/Magang/EdTeknoGuard/app/core/tenant_database.py)):** Menambahkan `fcm_token_hash` (`CHAR(64)` berindeks `ix_pelanggan_fcm_token_hash`) pada model `Pelanggan` beserta auto-alter & backfill SQL idempoten `SHA2(TRIM(fcm_token), 256)`.
+  - **Lookup & Sinkronisasi Hash ([customer_service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/services/customer_service.py)):** Menggunakan `_hash_fcm_token()` untuk query lookup tanpa full-table scan dan menjaga nilai `fcm_token_hash` selalu sinkron saat binding maupun logout. Memperluas [test_portal_fcm_token_binding.py](file:///d:/databaru/Magang/EdTeknoGuard/tests/test_portal_fcm_token_binding.py) (75 passed).
 - Selesai & Terverifikasi (PASS) — Perbaikan Lock Wait FCM A1 & Penataan VPS (B):
   - **Nginx HTTP/2 & Cache Headers (VPS):** Mengaktifkan `http2 on;` pada nginx `1.26.3`, menghapus header `expires 7d` / `Cache-Control` ganda pada blok aset statis agar header `max-age=31536000, immutable` dari aplikasi diteruskan utuh, dan meneruskan `X-Real-IP`/`X-Forwarded-For`.
   - **Pembersihan VPS:** Menghapus skrip debug tak terpakai di folder produksi (`inspect_sched.py`, `sync_wifi_app.py`, `test_alert_log.py`, `test_plg0003.py`).

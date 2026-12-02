@@ -4,6 +4,7 @@ Mematuhi Protokol P2-02 (vibe-coding-guardrails):
 Memisahkan kueri database (SQL/ORM) dari layer Route/Controller ke Service/Repository.
 """
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import hashlib
 import json
 import logging
 import threading
@@ -15,6 +16,11 @@ from app.core.tenant_database import TenantDatabaseManager, sanitize_db_name
 from app.core.security import get_all_kantor_codes
 
 logger = logging.getLogger("portal_customer_service")
+
+
+def _hash_fcm_token(token: str) -> str:
+    """Menghasilkan SHA-256 hex huruf kecil untuk lookup kolom fcm_token_hash yang terindeks."""
+    return hashlib.sha256((token or "").strip().encode("utf-8")).hexdigest()
 
 _CUST_ID_KANTOR_CACHE: Dict[str, Tuple[float, str]] = {}
 _CUST_ID_KANTOR_LOCK = threading.Lock()
@@ -197,12 +203,15 @@ class PortalCustomerService:
         Membersihkan token FCM yang sama dari akun pelanggan lain (lintas tenant)
         agar satu perangkat HP hanya terikat ke satu akun pelanggan aktif.
         """
-        if not token:
+        clean_token = (token or "").strip()
+        if not clean_token:
             return
+
+        token_hash = _hash_fcm_token(clean_token)
 
         def _clear_in_session(session: Session) -> None:
             try:
-                base_filters = [Pelanggan.fcm_token == token]
+                base_filters = [Pelanggan.fcm_token_hash == token_hash]
                 if exclude_cust_id:
                     base_filters.append(Pelanggan.id_pelanggan != exclude_cust_id)
 
@@ -212,7 +221,7 @@ class PortalCustomerService:
                     return
 
                 session.query(Pelanggan).filter(*base_filters).update(
-                    {"fcm_token": None},
+                    {"fcm_token": None, "fcm_token_hash": None},
                     synchronize_session=False
                 )
                 session.commit()
@@ -276,6 +285,7 @@ class PortalCustomerService:
 
         try:
             cust.fcm_token = token
+            cust.fcm_token_hash = _hash_fcm_token(token)
             target_db.commit()
             return True, cust.nama, cust.kantor or hint_kantor
         finally:
@@ -318,6 +328,7 @@ class PortalCustomerService:
                 try:
                     if clean_platform == "APP" or (clean_token and cust.fcm_token == clean_token):
                         cust.fcm_token = None
+                        cust.fcm_token_hash = None
                         target_db.commit()
                 finally:
                     if target_db != db:

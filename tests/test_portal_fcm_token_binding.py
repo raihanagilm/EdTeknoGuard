@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.db.models import Pelanggan, PerangkatONT
-from app.portal.services.customer_service import PortalCustomerService
+from app.portal.services.customer_service import PortalCustomerService, _hash_fcm_token
 
 
 class TestPortalFcmTokenBinding(unittest.TestCase):
@@ -21,6 +21,7 @@ class TestPortalFcmTokenBinding(unittest.TestCase):
             nama="Kantoran",
             no_hp="081111111111",
             fcm_token="device_fcm_token_123456789012345",
+            fcm_token_hash=_hash_fcm_token("device_fcm_token_123456789012345"),
             kantor="pusat",
         )
         self.meity = Pelanggan(
@@ -53,7 +54,9 @@ class TestPortalFcmTokenBinding(unittest.TestCase):
         self.assertTrue(saved)
         self.assertEqual(nama, "Meity Rahayu")
         self.assertIsNone(kantoran.fcm_token)
+        self.assertIsNone(kantoran.fcm_token_hash)
         self.assertEqual(meity.fcm_token, "device_fcm_token_123456789012345")
+        self.assertEqual(meity.fcm_token_hash, _hash_fcm_token("device_fcm_token_123456789012345"))
 
     def test_logout_app_clears_fcm_token_but_web_preserves_it(self):
         with patch("app.portal.services.customer_service.get_all_kantor_codes", return_value=[]):
@@ -68,6 +71,7 @@ class TestPortalFcmTokenBinding(unittest.TestCase):
             self.db.expire_all()
             kantoran = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010001").first()
             self.assertEqual(kantoran.fcm_token, "device_fcm_token_123456789012345")
+            self.assertEqual(kantoran.fcm_token_hash, _hash_fcm_token("device_fcm_token_123456789012345"))
 
             # Logout dari APP harus mencabut token FCM dari akun
             PortalCustomerService.clear_fcm_token_on_logout(
@@ -80,6 +84,7 @@ class TestPortalFcmTokenBinding(unittest.TestCase):
             self.db.expire_all()
             kantoran = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010001").first()
             self.assertIsNone(kantoran.fcm_token)
+            self.assertIsNone(kantoran.fcm_token_hash)
 
     def test_clear_fcm_token_skips_update_when_no_match(self):
         with patch("app.portal.services.customer_service.get_all_kantor_codes", return_value=[]):
@@ -97,6 +102,7 @@ class TestPortalFcmTokenBinding(unittest.TestCase):
 
     def test_clear_fcm_token_clears_only_other_customer_and_commits(self):
         self.meity.fcm_token = "device_fcm_token_123456789012345"
+        self.meity.fcm_token_hash = _hash_fcm_token("device_fcm_token_123456789012345")
         self.db.commit()
 
         with patch("app.portal.services.customer_service.get_all_kantor_codes", return_value=[]):
@@ -112,7 +118,27 @@ class TestPortalFcmTokenBinding(unittest.TestCase):
         kantoran = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010001").first()
         meity = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010002").first()
         self.assertIsNone(kantoran.fcm_token)
+        self.assertIsNone(kantoran.fcm_token_hash)
         self.assertEqual(meity.fcm_token, "device_fcm_token_123456789012345")
+        self.assertEqual(meity.fcm_token_hash, _hash_fcm_token("device_fcm_token_123456789012345"))
+
+    def test_clear_fcm_token_uses_sha256_hash_for_long_tokens(self):
+        long_token = "fcm_long_" + ("x" * 300)
+        self.kantoran.fcm_token = "legacy_text_value"
+        self.kantoran.fcm_token_hash = _hash_fcm_token(long_token)
+        self.db.commit()
+
+        with patch("app.portal.services.customer_service.get_all_kantor_codes", return_value=[]):
+            PortalCustomerService._clear_fcm_token_from_other_customers(
+                token=long_token,
+                exclude_cust_id="cust202601010002",
+                db=self.db,
+            )
+
+        self.db.expire_all()
+        kantoran = self.db.query(Pelanggan).filter_by(id_pelanggan="cust202601010001").first()
+        self.assertIsNone(kantoran.fcm_token)
+        self.assertIsNone(kantoran.fcm_token_hash)
 
     def test_clear_fcm_token_skips_same_tenant_session(self):
         primary_session = MagicMock()

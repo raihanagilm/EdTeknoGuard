@@ -121,6 +121,7 @@ class Pelanggan(TenantBase):
     status_verifikasi = Column(String(30), default="TERVERIFIKASI", nullable=False, index=True) # TERVERIFIKASI, PENDING, DITOLAK
     last_login = Column(DateTime, nullable=True)
     fcm_token = Column(Text, nullable=True) # Token Google FCM untuk push notification native Android MyTekno
+    fcm_token_hash = Column(String(64), nullable=True, index=True)  # SHA-256 hex dari fcm_token untuk lookup berindeks
 
     # Hasil Speed Test Terakhir Pelanggan
     last_speed_download = Column(Numeric(6, 2), nullable=True)
