@@ -139,13 +139,13 @@ class TestScraperModules(unittest.TestCase):
 
     def test_f663_extract_device_and_wifi_data_reads_keypassphrase(self):
         """Memastikan ekstraksi SSID & KeyPassphrase F663NV3A membaca pon_net_wlan_conf1_t.gch."""
-        dev_html = "<table><tr><td>MAC</td><td>94:BF:80:34:59:4C</td></tr><tr><td>Model Name</td><td>F663NV3A</td></tr></table>"
-        wlan_info_html = "<script>Transfer_meaning('ESSID0','NOC\\x20ROOM');</script>"
+        dev_html = "<table><tr><td>MAC</td><td>02:00:00:00:00:01</td></tr><tr><td>Model Name</td><td>F663NV3A</td></tr></table>"
+        wlan_info_html = "<script>Transfer_meaning('ESSID0','Demo\\x20WiFi');</script>"
         pon_conf_html = (
             "<script>"
             "Transfer_meaning('WLAN_SSID0','IGD\\x2eLD1\\x2eWLAN1');"
-            "Transfer_meaning('ESSID','NOC\\x20ROOM');"
-            "Transfer_meaning('KeyPassphrase','12345679');"
+            "Transfer_meaning('ESSID','Demo\\x20WiFi');"
+            "Transfer_meaning('KeyPassphrase','DummyPass123');"
             "</script>"
         )
 
@@ -166,12 +166,12 @@ class TestScraperModules(unittest.TestCase):
             return resp
 
         mock_sess.get.side_effect = fake_get
-        res = ZTEScraper.extract_device_and_wifi_data(mock_sess, "http://10.10.2.51", "10.10.2.51")
+        res = ZTEScraper.extract_device_and_wifi_data(mock_sess, "http://192.0.2.51", "192.0.2.51")
 
-        self.assertEqual(res["mac_address"], "94:BF:80:34:59:4C")
+        self.assertEqual(res["mac_address"], "02:00:00:00:00:01")
         self.assertEqual(res["jenis_modem"], "F663NV3A")
-        self.assertEqual(res["nama_wifi"], "NOC ROOM")
-        self.assertEqual(res["password_wifi"], "12345679")
+        self.assertEqual(res["nama_wifi"], "Demo WiFi")
+        self.assertEqual(res["password_wifi"], "DummyPass123")
 
     @patch("app.services.scraper.zte_scraper.ZTEScraper.logout", return_value=True)
     @patch("app.services.scraper.zte_scraper.ZTEScraper.attempt_login")
@@ -184,7 +184,7 @@ class TestScraperModules(unittest.TestCase):
             "Transfer_meaning('WLAN_SSID0','IGD\\x2eLD1\\x2eWLAN1');"
             "Transfer_meaning('IF_VIEWID','IGD\\x2eLD1\\x2eWLAN1');"
             "Transfer_meaning('Enable','1');"
-            "Transfer_meaning('ESSID','NOC\\x20ROOM');"
+            "Transfer_meaning('ESSID','Demo\\x20WiFi');"
             "Transfer_meaning('ESSIDHideEnable','0');"
             "Transfer_meaning('MaxUserNum','16');"
             "Transfer_meaning('BeaconType','WPAand11i');"
@@ -192,7 +192,7 @@ class TestScraperModules(unittest.TestCase):
             "Transfer_meaning('11iAuthMode','PSKAuthentication');"
             "Transfer_meaning('WPAEncryptType','TKIPandAESEncryption');"
             "Transfer_meaning('11iEncryptType','TKIPandAESEncryption');"
-            "Transfer_meaning('KeyPassphrase','12345679');"
+            "Transfer_meaning('KeyPassphrase','DummyPass123');"
             "Transfer_meaning('WPAGroupRekey','0');"
             "</script>"
         )
@@ -213,10 +213,10 @@ class TestScraperModules(unittest.TestCase):
         mock_login.return_value = (True, MagicMock(status_code=200, text="template.gch"))
         with patch("requests.Session.get", new=fake_get), patch("requests.Session.post", new=fake_post):
             res = ZTEScraper.update_wifi_credentials(
-                ip="10.10.2.51",
+                ip="192.0.2.51",
                 user_admin="superadmin",
                 pass_admin="suportadmin",
-                new_ssid="NOC ROOM",
+                new_ssid="Demo WiFi",
                 new_wifi_password="PasswordBaru99",
                 dry_run=False,
             )
@@ -229,7 +229,7 @@ class TestScraperModules(unittest.TestCase):
         self.assertEqual(post_data["IF_CONFIGTAG"], "Y")
         self.assertEqual(post_data["IF_PSKTAG"], "Y")
         self.assertEqual(post_data["IF_VIEWID"], "IGD.LD1.WLAN1")
-        self.assertEqual(post_data["ESSID"], "NOC ROOM")
+        self.assertEqual(post_data["ESSID"], "Demo WiFi")
         self.assertEqual(post_data["KeyPassphrase"], "PasswordBaru99")
         self.assertEqual(post_data["_SESSION_TOKEN"], "7617749655382830")
         self.assertTrue(mock_logout.called)

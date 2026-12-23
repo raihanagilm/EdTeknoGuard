@@ -57,3 +57,7 @@ dokumentasi_internal/
 extracted_*/
 desktop_screenshots/
 popup_screenshots/
+
+# Local-only QA / Demo Seeders (tetap utuh di lokal, tidak ikut GitHub)
+scripts/seed_mytekno_qa_accounts.py
+scripts/seed_coba_dummy.py

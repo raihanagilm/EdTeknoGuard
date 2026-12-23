@@ -133,11 +133,11 @@ class TestPortalApiModules(unittest.TestCase):
         mock_req_apk_diff.client = MagicMock(host="10.10.7.8")
         self.assertFalse(check_is_home_wifi(mock_req_apk_diff, mock_pelanggan))
 
-        # 4. Klien Web Browser melalui IP Publik ISP Tekno Indo Jaya (CGNAT bersama) -> ditolak (False)
+        # 4. Klien Web Browser melalui IP Publik ISP (CGNAT bersama) -> ditolak (False)
         mock_pelanggan.status_lease = "bound"
         mock_req_tekno_public = MagicMock()
-        mock_req_tekno_public.headers = {"x-forwarded-for": "38.253.121.5"}
-        mock_req_tekno_public.client = MagicMock(host="38.253.121.5")
+        mock_req_tekno_public.headers = {"x-forwarded-for": "198.51.100.5"}
+        mock_req_tekno_public.client = MagicMock(host="198.51.100.5")
         self.assertFalse(check_is_home_wifi(mock_req_tekno_public, mock_pelanggan))
 
         # Klien dari IP Tekno tapi modem sedang offline/waiting
@@ -174,9 +174,9 @@ class TestPortalApiModules(unittest.TestCase):
             ont = PerangkatONT(
                 id_perangkat=1,
                 id_pelanggan="CUST-TEN-TEST-51",
-                ip_ont="10.10.2.51",
-                ip_router="10.10.2.51",
-                nama_wifi="NOC ROOM",
+                ip_ont="192.0.2.51",
+                ip_router="192.0.2.51",
+                nama_wifi="DemoWiFi",
                 user_admin="superadmin",
                 pass_admin="suportadmin",
                 status_kredensial="VALID",
@@ -194,13 +194,13 @@ class TestPortalApiModules(unittest.TestCase):
                     kantor="tengaran",
                 )
             }
-            mock_req.client = MagicMock(host="10.10.2.51")
+            mock_req.client = MagicMock(host="192.0.2.51")
 
             called_ips = []
 
             def fake_scrape_ont(ip, **_kwargs):
                 called_ips.append(ip)
-                if ip == "10.10.2.51":
+                if ip == "192.0.2.51":
                     return {"success": False, "error_type": "UNREACHABLE"}
                 return {
                     "success": True,
@@ -215,7 +215,7 @@ class TestPortalApiModules(unittest.TestCase):
                 res = portal_live_probe_signal(mock_req, db=db)
 
             self.assertTrue(res["ok"])
-            self.assertEqual(called_ips, ["10.10.2.51", "192.168.1.1"])
+            self.assertEqual(called_ips, ["192.0.2.51", "192.168.1.1"])
             self.assertAlmostEqual(res["signal"]["rx_power"], -14.13, places=2)
             saved_log = db.query(LogPerformaONT).filter(LogPerformaONT.id_pelanggan == "CUST-TEN-TEST-51").first()
             self.assertIsNotNone(saved_log)
@@ -242,9 +242,9 @@ class TestPortalApiModules(unittest.TestCase):
             ont = PerangkatONT(
                 id_perangkat=1,
                 id_pelanggan="CUST-TEN-WIFI-51",
-                ip_ont="10.10.2.51",
-                ip_router="10.10.2.51",
-                nama_wifi="NOC ROOM",
+                ip_ont="192.0.2.51",
+                ip_router="192.0.2.51",
+                nama_wifi="DemoWiFi",
                 password_wifi="",
                 user_admin="superadmin",
                 pass_admin="suportadmin",
@@ -263,20 +263,20 @@ class TestPortalApiModules(unittest.TestCase):
                     kantor="tengaran",
                 )
             }
-            mock_req.client = MagicMock(host="10.10.2.51")
+            mock_req.client = MagicMock(host="192.0.2.51")
 
             with patch("app.services.scraper.zte_scraper.ZTEScraper.attempt_login", return_value=(True, MagicMock())), \
                  patch(
                      "app.services.scraper.zte_scraper.ZTEScraper.extract_device_and_wifi_data",
-                     return_value={"nama_wifi": "NOC ROOM", "password_wifi": "12345679", "mac_address": "94:BF:80:34:59:4C", "jenis_modem": "F663NV3A"},
+                     return_value={"nama_wifi": "DemoWiFi", "password_wifi": "DummyPass123", "mac_address": "02:00:00:00:00:01", "jenis_modem": "F663NV3A"},
                  ), \
                  patch("app.services.scraper.zte_scraper.ZTEScraper.logout", return_value=True) as mock_logout:
                 res = portal_wifi_get(mock_req, db=db)
 
             self.assertTrue(res["ok"])
-            self.assertEqual(res["nama_wifi"], "NOC ROOM")
-            self.assertEqual(res["password_wifi"], "12345679")
-            self.assertEqual(ont.password_wifi, "12345679")
+            self.assertEqual(res["nama_wifi"], "DemoWiFi")
+            self.assertEqual(res["password_wifi"], "DummyPass123")
+            self.assertEqual(ont.password_wifi, "DummyPass123")
             self.assertTrue(mock_logout.called)
         finally:
             db.close()

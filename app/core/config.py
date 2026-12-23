@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     APP_URL: str = "http://localhost:7890"
     SECRET_KEY: str = "edteknoguard-secret-key"
     CORS_ORIGINS: str = ""
+    ISP_HOME_SUBNETS: str = ""
 
     # Database (MySQL Local - Custom Port)
     DB_HOST: str = "127.0.0.1"
@@ -75,6 +76,12 @@ class Settings(BaseSettings):
                 "http://127.0.0.1:5173",
             ])
         return list(dict.fromkeys(origins))
+
+    @property
+    def isp_home_subnets_list(self) -> List[str]:
+        if not self.ISP_HOME_SUBNETS:
+            return []
+        return [item.strip() for item in self.ISP_HOME_SUBNETS.split(",") if item.strip()]
 
     @property
     def database_url(self) -> str:

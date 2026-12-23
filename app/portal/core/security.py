@@ -7,12 +7,18 @@ from app.core.security import is_default_customer_password
 import ipaddress
 import bcrypt
 
-# Subnet IP Publik resmi PT Tekno Indo Jaya (AS153729) untuk klien yang terhubung ke jaringan ISP
-TEKNO_ISP_PUBLIC_SUBNETS = [
-    ipaddress.ip_network("38.253.120.0/24"),
-    ipaddress.ip_network("38.253.121.0/24"),
-    ipaddress.ip_network("163.223.112.0/24"),
-]
+# Subnet IP Publik ISP dimuat dari env var ISP_HOME_SUBNETS (dipisahkan koma) agar tidak hardcoded di repositori
+def _load_isp_public_subnets():
+    nets = []
+    for cidr in settings.isp_home_subnets_list:
+        try:
+            nets.append(ipaddress.ip_network(cidr, strict=False))
+        except ValueError:
+            continue
+    return nets
+
+
+TEKNO_ISP_PUBLIC_SUBNETS = _load_isp_public_subnets()
 
 CUSTOMER_SESSION_COOKIE = "edtekno_pelanggan_session"
 MAX_SESSION_AGE = 86400 * 60  # 60 Hari (2 Bulan) Inaktivitas Sesi Pelanggan
