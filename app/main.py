@@ -237,11 +237,12 @@ if mascots_dir.exists():
         name="frontend_mascots"
     )
 
-# Cegah mesin pencari (Googlebot, dll.) mengindeks portal internal & aplikasi pelanggan
+# Izinkan crawler mengakses halaman agar Googlebot dapat membaca header X-Robots-Tag: noindex
+# dan mencabut portal.teknoindo.net secara permanen dari indeks pencarian Google
 @app.get("/robots.txt", include_in_schema=False)
 def serve_robots_txt():
     return PlainTextResponse(
-        "User-agent: *\nDisallow: /\n",
+        "User-agent: *\nAllow: /\n",
         media_type="text/plain",
         headers={"Cache-Control": "public, max-age=86400"},
     )

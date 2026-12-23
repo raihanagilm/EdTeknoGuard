@@ -19,7 +19,7 @@ def test_security_headers_include_x_robots_tag_noindex():
     assert resp.headers.get("X-Robots-Tag") == "noindex, nofollow, noarchive"
 
 
-def test_main_robots_txt_disallows_all_crawlers():
+def test_main_robots_txt_allows_crawl_with_noindex_header():
     from app.main import app
 
     client = TestClient(app)
@@ -27,7 +27,7 @@ def test_main_robots_txt_disallows_all_crawlers():
     assert resp.status_code == 200
     assert "text/plain" in resp.headers.get("content-type", "")
     assert "User-agent: *" in resp.text
-    assert "Disallow: /" in resp.text
+    assert "Allow: /" in resp.text
     assert resp.headers.get("X-Robots-Tag") == "noindex, nofollow, noarchive"
 
 
