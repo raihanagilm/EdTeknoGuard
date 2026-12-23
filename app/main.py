@@ -31,6 +31,9 @@ logger = logging.getLogger("main")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"Memulai {settings.APP_NAME}...")
+    from app.core.database import engine
+    from app.modules.auth.service import AuthService
+    AuthService.ensure_lockout_columns(engine)
     if settings.RUN_EMBEDDED_SCHEDULER:
         scheduler.start()
     else:
@@ -43,11 +46,16 @@ async def lifespan(app: FastAPI):
             pass
     logger.info(f"Menghentikan {settings.APP_NAME}...")
 
+_is_production_env = str(settings.APP_ENV).lower().strip() == "production"
+
 app = FastAPI(
     title=settings.APP_NAME,
     description="Sistem Deteksi Dini & Monitoring Kualitas Jaringan ONT/Modem ISP",
     version="1.0.0",
-    lifespan=lifespan
+    lifespan=lifespan,
+    docs_url=None if _is_production_env else "/docs",
+    redoc_url=None if _is_production_env else "/redoc",
+    openapi_url=None if _is_production_env else "/openapi.json",
 )
 
 from app.middleware import (
@@ -484,11 +492,34 @@ def api_auth_login(
     
     db = SessionLocal()
     try:
-        auth_result = AuthService.authenticate(db, username, password)
-        ip = request.client.host if request.client else "unknown"
+        from app.core.security import get_trusted_client_ip
+        auth_result = AuthService.authenticate_with_lockout(db, username, password)
+        ip = get_trusted_client_ip(request)
         user_agent = request.headers.get("user-agent")
-        
-        if not auth_result:
+
+        if auth_result.get("status") == "locked":
+            remaining_minutes = auth_result.get("remaining_minutes", AuthService.LOCKOUT_MINUTES)
+            ActivityLogService.log_activity(
+                db=db,
+                username=username,
+                action="LOGIN_LOCKED",
+                ip_address=ip,
+                user_agent=user_agent,
+                status="FAILED",
+                keterangan=f"Akun admin terkunci sementara ({remaining_minutes} menit) setelah batas percobaan gagal."
+            )
+            return JSONResponse(
+                status_code=423,
+                content={
+                    "ok": False,
+                    "message": (
+                        f"Akun terkunci sementara karena terlalu banyak percobaan masuk yang gagal. "
+                        f"Silakan coba lagi dalam {remaining_minutes} menit."
+                    ),
+                },
+            )
+
+        if auth_result.get("status") != "ok":
             ActivityLogService.log_activity(
                 db=db,
                 username=username,
@@ -502,8 +533,9 @@ def api_auth_login(
                 status_code=401,
                 content={"ok": False, "message": "Nama pengguna atau kata sandi tidak sesuai!"}
             )
-            
-        token, user = auth_result
+
+        token = auth_result["token"]
+        user = auth_result["user"]
         ActivityLogService.log_activity(
             db=db,
             username=username,

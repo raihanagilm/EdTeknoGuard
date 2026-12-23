@@ -391,6 +391,8 @@ class User(MasterBase):
     role = Column(String(50), default="teknisi", nullable=False) # super admin, admin, teknisi
     allowed_kantor = Column(String(255), nullable=False, default='["cabang"]') # JSON array string: ["cabang"], ["pusat"], etc.
     is_active = Column(Boolean, default=True, nullable=False)
+    failed_login_attempts = Column(Integer, default=0, nullable=False)
+    locked_until = Column(DateTime, nullable=True)
     fcm_token = Column(Text, nullable=True) # Token Google FCM untuk push notification native Android TeknoGuard
     created_at = Column(DateTime, default=get_now_wib, nullable=False)
     updated_at = Column(DateTime, default=get_now_wib, onupdate=get_now_wib, nullable=False)
