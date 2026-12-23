@@ -623,3 +623,77 @@
   }
 
 .section-head--tight{margin-bottom:0}
+
+/* Download cooldown & modal konfirmasi unduh ulang */
+a.is-cooling-down{
+  opacity:.72;
+  cursor:not-allowed;
+  pointer-events:auto;
+}
+.dl-modal{
+  border:0;
+  padding:0;
+  background:transparent;
+  max-width:min(420px,calc(100vw - 32px));
+  width:100%;
+  margin:auto;
+  overflow:visible;
+}
+.dl-modal::backdrop{
+  background:rgba(13,36,71,.60);
+  backdrop-filter:blur(4px);
+}
+.dl-modal-card{
+  background:#ffffff;
+  color:#16283f;
+  border:1px solid #cfdff2;
+  border-radius:16px;
+  padding:24px;
+  box-shadow:0 20px 44px rgba(13,36,71,.28);
+}
+.dl-modal-title{
+  margin:0 0 8px;
+  font-size:1.125rem;
+  font-weight:800;
+  color:#0d2447;
+  line-height:1.3;
+}
+.dl-modal-desc{
+  margin:0 0 20px;
+  font-size:.9375rem;
+  color:#4d6179;
+  line-height:1.55;
+}
+.dl-modal-actions{
+  display:flex;
+  justify-content:flex-end;
+  gap:10px;
+  flex-wrap:wrap;
+}
+.dl-modal-btn{
+  min-height:44px;
+  padding:10px 18px;
+  border-radius:10px;
+  font-family:inherit;
+  font-size:.9375rem;
+  font-weight:700;
+  cursor:pointer;
+  transition:background-color .15s ease,border-color .15s ease;
+}
+.dl-modal-btn--secondary{
+  background:#ffffff;
+  color:#16283f;
+  border:1px solid #cfdff2;
+}
+.dl-modal-btn--secondary:hover{
+  background:#f2f6fb;
+}
+.dl-modal-btn--primary{
+  background:#0757e8;
+  color:#ffffff;
+  border:1px solid #0757e8;
+}
+.dl-modal-btn--primary:hover{
+  background:#0543b8;
+  border-color:#0543b8;
+}
