@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request, BackgroundTasks, Body
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import RedirectResponse, JSONResponse, FileResponse
+from fastapi.responses import RedirectResponse, JSONResponse, FileResponse, PlainTextResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.config import settings
@@ -97,7 +97,7 @@ async def inject_current_user_middleware(request: Request, call_next):
         or req_path.startswith("/mascots/")
         or req_path.startswith("/static/")
         or req_path in (
-            "/frame-36.png", "/favicon.svg", "/favicon.png", "/icons.svg",
+            "/robots.txt", "/frame-36.png", "/favicon.svg", "/favicon.png", "/icons.svg",
             "/tekno-indo-logo.png", "/tekno_indo_logo.png", "/teknocust-mascot.png"
         )
     ):
@@ -235,6 +235,15 @@ if mascots_dir.exists():
         "/mascots",
         CachedStaticFiles(directory=str(mascots_dir), cache_control="public, max-age=86400"),
         name="frontend_mascots"
+    )
+
+# Cegah mesin pencari (Googlebot, dll.) mengindeks portal internal & aplikasi pelanggan
+@app.get("/robots.txt", include_in_schema=False)
+def serve_robots_txt():
+    return PlainTextResponse(
+        "User-agent: *\nDisallow: /\n",
+        media_type="text/plain",
+        headers={"Cache-Control": "public, max-age=86400"},
     )
 
 # Sajikan file root frontend/dist (seperti frame-36.png, favicon.svg, icons.svg, logo)
