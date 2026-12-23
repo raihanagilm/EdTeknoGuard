@@ -44,37 +44,37 @@ export const billingModeTeks = (mode) => {
   return '-';
 };
 
-/** Kanal bank default sesuai spesifikasi api-v1.md jika API PoP belum mengaktifkan VA */
-export const getDefaultChannels = (customerId = '1', total = 125000) => {
+/** Kanal bank default mengacu struktur respons Network Bill / Faspay (biaya admin Rp 4.440) */
+export const getDefaultChannels = (customerId = '1', total = 150000) => {
   const numericOnly = String(customerId || '').replace(/\D/g, '') || '1';
   const cleanId = numericOnly.padStart(4, '0').slice(-4);
-  const fee = 4000;
+  const fee = 4440;
   return [
     {
       channel: '802',
-      bank: 'Mandiri',
-      va_number: `371849720000${cleanId}`,
-      admin_fee: fee,
-      amount_to_pay: total + fee
-    },
-    {
-      channel: '800',
-      bank: 'BRI',
-      va_number: `888849720000${cleanId}`,
-      admin_fee: fee,
-      amount_to_pay: total + fee
-    },
-    {
-      channel: '702',
-      bank: 'BCA',
-      va_number: `123449720000${cleanId}`,
+      bank: 'Mandiri Virtual Account',
+      va_number: `885580500000${cleanId}`,
       admin_fee: fee,
       amount_to_pay: total + fee
     },
     {
       channel: '723',
-      bank: 'BSI',
-      va_number: `456749720000${cleanId}`,
+      bank: 'BSI Virtual Account',
+      va_number: `126010500000${cleanId}`,
+      admin_fee: fee,
+      amount_to_pay: total + fee
+    },
+    {
+      channel: '408',
+      bank: 'Maybank Virtual Account',
+      va_number: `782180720000${cleanId}`,
+      admin_fee: fee,
+      amount_to_pay: total + fee
+    },
+    {
+      channel: '402',
+      bank: 'Permata Virtual Account',
+      va_number: `735170000000${cleanId}`,
       admin_fee: fee,
       amount_to_pay: total + fee
     }

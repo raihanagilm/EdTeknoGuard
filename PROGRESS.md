@@ -2,11 +2,15 @@
 
 ## Current State
 - Last commit: b8e1791
-- Test status: passing (97 pytest passed; Vite production build `6.38s` & `oxlint src` 0 errors)
-- Active module: Optimasi Performa TeknoGuard (Tahap 1 SQL + Tahap 2 React Query 5 Tabel) + Akun Demo MyTekno + Perbaikan UI & Urutan Notifikasi
-- Baseline: Green
+- Test status: partial-pass (tanpa MySQL lokal: `pytest` modul terisolasi termasuk `test_portal_payment_module.py`, `test_portal_api_modules.py`, `test_models_and_thresholds.py`, `test_scraper_modules.py`, `test_scheduler_modules.py` seluruhnya lulus; `pytest tests/` total 109 passed, 11 failed, 3 errors, 1 skipped karena service MySQL lokal port `33070`/`3306` nonaktif; `oxlint src/portal/components/payment` 0 errors; Vite production build `6.00s` OK)
+- Active module: Penyelarasan Kanal Faspay (`Rp 4.440`) & Label Bank `PaymentKanalBank.jsx` + Dokumen Alur Pembayaran VA MyTekno
+- Baseline: Yellow (kode & UI terverifikasi; 11 test integrasi MySQL & 3 error setup GPS butuh MySQL lokal aktif)
 
 ## In Progress
+- Selesai & Terverifikasi (PASS — siap commit) — Pembayaran Virtual Account MyTekno (Biaya Admin Faspay `Rp 4.440`) & Dokumentasi Terbarukan:
+  - **Penghilangan Duplikasi Label Bank ([PaymentKanalBank.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/payment/PaymentKanalBank.jsx)):** Menambahkan normalisasi `labelKanal` & `namaBankRingkas` agar respons live Network Bill seperti `"Mandiri Virtual Account"` tidak tercetak ganda sebagai `"Virtual Account Mandiri Virtual Account"`, plus penyesuaian helper `getDefaultChannels` di [paymentUtils.js](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/payment/paymentUtils.js) ke `fee = 4440` dan kanal Faspay cabang Slawi (`Mandiri`, `BSI`, `Maybank`, `Permata`). Build produksi Vite (`PaymentKanalBank` / `PortalPaymentTab-BT3ohLx8.js`) sukses dalam `6.00s`.
+  - **Dokumentasi Baru Versi Ringkas 4 Langkah (`Pembayaran_Virtual_Account_MyTekno`):** Dihasilkan melalui `generate_va_payment_doc.py` dalam 3 format sinkron (`.html`, `.pdf` 2 halaman A4, `.docx` dengan gambar terukur + placeholder Langkah 3 layar bank) di `C:\Users\agil\Documents\EdTeknoGuard_Docs\Dokumentasi_MyTekno\` serta salinan `.pdf`/`.docx` di `C:\Users\agil\Documents\EdTeknoGuard_Docs\`, memakai tangkapan layar aktual MyTekno (`va_01_daftar_tagihan.png`, `va_02_nomor_va_admin_4440.png`, `va_04_tagihan_lunas.png`, `va_04b_riwayat_lunas.png`) dan biaya admin **`Rp 4.440`** sesuai respons live Network Bill cabang Slawi.
+  - **Pembaruan Dokumentasi Utama (`Dokumentasi_Lengkap_Aplikasi_MyTekno`):** Memperbarui Halaman 9 & screenshot `09_modal_detail_bayar_va.png` dari contoh lama (`Rp 4.000` BCA) ke skema Faspay **`Rp 4.440`** (`Mandiri Virtual Account 8855 8050 0000 0012`, `Rp 200.000 + Rp 4.440 = Rp 204.440`).
 - Selesai & Terverifikasi (PASS) — Optimasi Performa TeknoGuard (Tahap 1 & 2) + Akun Demo & UI Portal:
   - **Backend SQL TeknoGuard (Tahap 1):** Optimasi `get_kpi_metrics` ([monitoring/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/modules/monitoring/service.py), `2.640 ms -> 29 ms`), paging dua langkah + count kondisional di `get_customers` ([customers/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/modules/customers/service.py), `209 ms -> 6,9 ms`), dan *deferred join* + cache 15 detik untuk `summary` & `total_count` di [optical_logs/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/modules/optical_logs/service.py) (`585 ms -> 5,4 ms`).
   - **Frontend React Query 5 Tabel NOC (Tahap 2):** Menambahkan [useNocTableQueries.js](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/hooks/useNocTableQueries.js) (`keepPreviousData`, `staleTime: 25s`, `opacity-60` saat transisi) untuk `CustomersView`, `BillingView`, `OpticalLogsView`, `TicketsView`, dan `QuotaView`.
@@ -140,9 +144,9 @@
   8. Pengamanan `dashboard/routes.py` dan `auth/routes.py` agar pesan pengingat tagihan hanya aktif jika pelanggan berstatus belum lunas.
 
 ## Next Steps
-- [x] Perbaiki fallback 2 jalur portal (`/portal/api/dashboard/live-probe`, `/portal/api/wifi/ganti`), UX putus WiFi (`Cek Ulang` + `Lapor Kendala/Gangguan`), dan blokir MAC ZTE `F663NV3A`
-- [x] Lengkapi data `CUST-TEN-10-10-2-51` (**Budi Santoso**), jalankan uji fitur live + blokir `Xiaomi 11T Pro (2107113SG)`, dan perbarui `Dokumentasi_MyTekno` (`.html`, `.pdf`, `.docx`)
-- [ ] Tinjau diff repositori dan lakukan commit atomik jika disetujui pengguna (catatan: putuskan apakah blokir MAC `2107113SG` di `192.168.1.1` tetap dipertahankan atau dibuka lewat tombol `Buka Blokir`)
+- [x] Sinkronkan biaya admin `Rp 4.440` di `paymentUtils.js`, perbaiki duplikasi label `PaymentKanalBank.jsx`, dan terbitkan dokumen `Pembayaran_Virtual_Account_MyTekno` (`.html`, `.pdf`, `.docx`) + pembaruan `Dokumentasi_Lengkap_Aplikasi_MyTekno`
+- [ ] Jalankan kembali suite penuh `pytest tests/` setelah MySQL lokal (`33070`) dinyalakan jika ingin mengonfirmasi 11 test integrasi DB
+- [ ] Tinjau diff repositori dan lakukan commit atomik jika disetujui pengguna
 
 ## Blockers
 - None

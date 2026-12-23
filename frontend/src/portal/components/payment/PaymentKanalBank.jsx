@@ -17,6 +17,10 @@ export function BarisNominal({ label, nilai, tebal = false }) {
 export function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
   const [tersalin, setTersalin] = useState(false);
 
+  const rawBank = String(kanal.bank || '').trim();
+  const labelKanal = /virtual account/i.test(rawBank) ? rawBank : `Virtual Account ${rawBank}`;
+  const namaBankRingkas = rawBank.replace(/\s*virtual account$/i, '').trim() || rawBank;
+
   const salinNomor = async (e) => {
     e.stopPropagation();
     const bersih = String(kanal.va_number || '');
@@ -58,7 +62,7 @@ export function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
         </span>
         <span className="flex-1 min-w-0">
           <span className="block text-xs font-black text-gray-900 truncate">
-            Virtual Account {kanal.bank}
+            {labelKanal}
           </span>
           <span className="block text-[0.6875rem] text-gray-500 font-medium">
             {terbuka ? 'Klik tombol salin di bawah' : 'Ketuk untuk melihat nomor & rincian'}
@@ -73,7 +77,7 @@ export function PaymentKanalBank({ kanal, tagihanTotal, terbuka, onToggle }) {
         <div className="px-3.5 pb-3.5 space-y-3 border-t border-gray-100 pt-3 bg-white">
           <div>
             <span className="text-[0.6875rem] font-bold text-gray-500 uppercase tracking-wider block mb-1">
-              Nomor Virtual Account {kanal.bank}
+              Nomor Virtual Account {namaBankRingkas}
             </span>
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-sm sm:text-base font-black text-gray-900 tracking-wider tabular-nums min-w-0 break-all">
