@@ -88,3 +88,26 @@ def test_portal_kuota_details_no_fake_15_percent_fallback():
         assert history[-1]["pemakaian_gb"] == 0.0
     finally:
         db.close()
+
+
+def test_monthly_quota_sums_only_current_month_deltas():
+    db = _make_tenant_db()
+    try:
+        cust = Pelanggan(id_pelanggan="PLG-TEST-03", nama="Uji Bulanan", kantor="pusat")
+        db.add(cust)
+        db.add_all([
+            LogKuotaHarian(id_pelanggan="PLG-TEST-03", tanggal=date(2026, 11, 30), pemakaian_gb=40.0, last_raw_bytes=int(400 * GIB)),
+            LogKuotaHarian(id_pelanggan="PLG-TEST-03", tanggal=date(2026, 12, 1), pemakaian_gb=12.5, last_raw_bytes=int(412.5 * GIB)),
+            LogKuotaHarian(id_pelanggan="PLG-TEST-03", tanggal=date(2026, 12, 2), pemakaian_gb=8.25, last_raw_bytes=int(420.75 * GIB)),
+        ])
+        db.commit()
+
+        # Total Desember hanya 12.5 + 8.25 = 20.75 GB (30 Nov tidak ikut terhitung)
+        dec_total = MikroTikSyncService._sum_monthly_quota_gb(db, "PLG-TEST-03", date(2026, 12, 2))
+        assert dec_total == 20.75
+
+        # Memasuki 1 Januari, total bulanan otomatis reset ke 0 sebelum ada log Januari
+        jan_total = MikroTikSyncService._sum_monthly_quota_gb(db, "PLG-TEST-03", date(2027, 1, 1))
+        assert jan_total == 0.0
+    finally:
+        db.close()

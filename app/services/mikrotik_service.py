@@ -1036,6 +1036,24 @@ class MikroTikSyncService:
         tenant_db.add(harian_rec)
         return harian_rec
 
+    @staticmethod
+    def _sum_monthly_quota_gb(tenant_db: Session, cid: str, today_date) -> float:
+        """Hitung total pemakaian bulan berjalan (tanggal 1 s/d today_date) dari delta LogKuotaHarian."""
+        from sqlalchemy import func
+        from app.db.models import LogKuotaHarian
+
+        month_start = today_date.replace(day=1)
+        total = (
+            tenant_db.query(func.coalesce(func.sum(LogKuotaHarian.pemakaian_gb), 0.0))
+            .filter(
+                LogKuotaHarian.id_pelanggan == cid,
+                LogKuotaHarian.tanggal >= month_start,
+                LogKuotaHarian.tanggal <= today_date,
+            )
+            .scalar()
+        )
+        return round(float(total or 0.0), 2)
+
     @classmethod
     def sync_traffic_quota_to_db(cls, db: Session, kantor: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -1077,15 +1095,25 @@ class MikroTikSyncService:
                     up_b = q.get("upload_bytes", 0)
                     dl_b = q.get("download_bytes", 0)
 
-                    # Jika IP/pelanggan memiliki lebih dari 1 queue di WinBox, akumulasikan
+                    # Jika IP/pelanggan memiliki lebih dari 1 queue di WinBox, akumulasikan byte mentah
                     if cid in synced_cids:
                         kuota_rec = synced_cids[cid]
                         kuota_rec.upload_bytes += up_b
                         kuota_rec.download_bytes += dl_b
-                        kuota_rec.kuota_terpakai_gb = round(float(kuota_rec.kuota_terpakai_gb or 0) + total_gb, 2)
                         kuota_rec.last_sync_mikrotik = get_now_wib()
                         kuota_rec.updated_at = get_now_wib()
                         continue
+
+                    # Sinkronkan snapshot riil kuota harian (delta per hari) terlebih dahulu
+                    cls._update_daily_quota_log(
+                        tenant_db=tenant_db,
+                        cid=cid,
+                        today_date=today_date,
+                        up_b=up_b,
+                        dl_b=dl_b,
+                    )
+                    tenant_db.flush()
+                    monthly_gb = cls._sum_monthly_quota_gb(tenant_db, cid, today_date)
 
                     # Ambil atau buat record KuotaPelanggan di tenant database
                     kuota_rec = tenant_db.query(KuotaPelanggan).filter(
@@ -1097,7 +1125,7 @@ class MikroTikSyncService:
                     p = tenant_db.query(Pelanggan).filter(Pelanggan.id_pelanggan == cid).first()
 
                     if kuota_rec:
-                        kuota_rec.kuota_terpakai_gb = total_gb
+                        kuota_rec.kuota_terpakai_gb = monthly_gb
                         kuota_rec.upload_bytes = up_b
                         kuota_rec.download_bytes = dl_b
                         kuota_rec.last_sync_mikrotik = get_now_wib()
@@ -1108,7 +1136,7 @@ class MikroTikSyncService:
                         kuota_rec = KuotaPelanggan(
                             id_pelanggan=cid,
                             periode_bulan=current_period,
-                            kuota_terpakai_gb=total_gb,
+                            kuota_terpakai_gb=monthly_gb,
                             kecepatan_paket=p.paket if p and p.paket else None,
                             upload_bytes=up_b,
                             download_bytes=dl_b,
@@ -1118,15 +1146,6 @@ class MikroTikSyncService:
                         tenant_db.flush()
 
                     synced_cids[cid] = kuota_rec
-
-                    # Sinkronkan juga snapshot riil kuota harian (LogKuotaHarian — delta per hari, bukan kumulatif)
-                    cls._update_daily_quota_log(
-                        tenant_db=tenant_db,
-                        cid=cid,
-                        today_date=today_date,
-                        up_b=up_b,
-                        dl_b=dl_b,
-                    )
 
                     # Update queue_name jika belum tersimpan
                     if p and not p.queue_name and q.get("name"):
