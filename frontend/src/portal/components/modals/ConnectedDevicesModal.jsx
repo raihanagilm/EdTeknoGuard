@@ -173,7 +173,7 @@ export function ConnectedDevicesModal({
                 </span>
               </div>
               <p className="text-[0.6875rem] sm:text-xs text-slate-500 font-medium mt-0.5 leading-tight truncate">
-                Daftar perangkat dalam 1 jaringan modem Anda
+                Perangkat di jaringan WiFi Anda
               </p>
             </div>
           </div>
