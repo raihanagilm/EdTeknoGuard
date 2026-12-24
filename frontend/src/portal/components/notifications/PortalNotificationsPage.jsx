@@ -310,30 +310,6 @@ export function PortalNotificationsPage({
         statusText: isOverdue ? 'Terlambat' : 'Belum bayar',
         statusType: 'danger'
       });
-    } else if (!hasUnpaidBill && !pel.billing_reminder) {
-      const periodeLabel = pel.periode_tagihan
-        ? (pel.periode_tagihan.includes('-') ? periodeTeks(pel.periode_tagihan) : pel.periode_tagihan)
-        : 'bulan ini';
-      const latestPayTs = payments.length > 0
-        ? Math.max(...payments.map((inv) => parseSortTs(inv.payment?.date || inv.date || inv.issue_date)))
-        : 0;
-      const paidStatusTs = latestPayTs > 0
-        ? latestPayTs + 1000
-        : (pel.periode_tagihan && /^\d{4}-\d{2}$/.test(pel.periode_tagihan) ? parseSortTs(`${pel.periode_tagihan}-01`) : 0);
-
-      items.push({
-        id: `billing-paid-${pel.periode_tagihan || 'current'}`,
-        category: 'BILLING',
-        title: 'Tagihan Lunas Terverifikasi',
-        desc: `Iuran internet periode ${periodeLabel} sudah lunas dan aktif lancar.`,
-        timestamp: 'Periode aktif',
-        sortTs: paidStatusTs,
-        actionText: 'Lihat Detail',
-        actionTab: 'pembayaran',
-        actionSubTab: 'tagihan',
-        statusText: 'Lunas',
-        statusType: 'success'
-      });
     }
 
     // 2. Struk Riwayat Transaksi Pembayaran Berhasil

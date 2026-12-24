@@ -20,10 +20,6 @@ export function getActiveNotificationList(customer, tickets = [], payments = [])
     items.push({
       id: `billing-unpaid-${pel.id_pelanggan || 'cust'}-${todayDateStr}`
     });
-  } else if (!pel.billing_reminder) {
-    items.push({
-      id: `billing-paid-${pel.periode_tagihan || 'current'}`
-    });
   }
 
   // 2. Tiket Kendala
