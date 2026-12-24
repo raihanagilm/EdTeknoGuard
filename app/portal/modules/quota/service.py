@@ -72,9 +72,6 @@ class KuotaService:
 
             if dt_date in daily_map:
                 daily_gb = round(daily_map[dt_date], 1)
-            elif dt_date == now.date() and total_now > 0:
-                # Jika hari ini belum tersinkron di tabel harian, gunakan selisih atau estimasi hari ini
-                daily_gb = round(total_now * 0.15, 1)
             else:
                 daily_gb = 0.0
 

@@ -7,6 +7,9 @@
 - Baseline: Green (modul offline & SEO/security headers terverifikasi)
 
 ## In Progress
+- Selesai & Terverifikasi (PASS) — Perbaikan Histori Kuota 7 Hari (Delta Harian Riil, Bukan Kumulatif):
+  - **Delta Kuota Harian ([mikrotik_service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/services/mikrotik_service.py)):** Mengekstrak `_update_daily_quota_log` agar baris baru `LogKuotaHarian` menghitung selisih terhadap `last_raw_bytes` hari sebelumnya (menangani reset/reboot router serta baseline `0.0 GB` bagi pelanggan baru), bukan menulis angka kumulatif `total_gb`.
+  - **Hapus Fallback Estimasi 15% & Label UI ([quota/service.py](file:///d:/databaru/Magang/EdTeknoGuard/app/portal/modules/quota/service.py), [PortalQuotaTab.jsx](file:///d:/databaru/Magang/EdTeknoGuard/frontend/src/portal/components/quota/PortalQuotaTab.jsx)):** Menghapus estimasi fiktif `total_now * 0.15` saat log hari ini belum tersedia, menyelaraskan subjudul ke *"Pemakaian data per hari"*, menambahkan unit test [test_daily_quota_delta.py](file:///d:/databaru/Magang/EdTeknoGuard/tests/test_daily_quota_delta.py), dan menghitung ulang data historis `log_kuota_harian` pada seluruh tenant VPS.
 - Selesai & Terverifikasi (PASS) — Security Hardening Tahap 1 (`portal.teknoindo.net`):
   - **Matikan Dokumentasi API Produksi ([app/main.py](file:///d:/databaru/Magang/EdTeknoGuard/app/main.py)):** Menonaktifkan `/docs`, `/redoc`, dan `/openapi.json` otomatis ketika `APP_ENV=production`.
   - **HSTS & CSP ([security_middleware.py](file:///d:/databaru/Magang/EdTeknoGuard/app/middleware/security_middleware.py)):** Menyisipkan header `Content-Security-Policy` (terkalibrasi untuk React/Vite, Google Fonts, & `speed.cloudflare.com`) serta `Strict-Transport-Security` (`max-age=31536000; includeSubDomains`) pada permintaan HTTPS.

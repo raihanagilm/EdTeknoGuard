@@ -176,7 +176,7 @@ export function PortalQuotaTab({ customer, dashboardData, onOpenNotifications , 
                 <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
               </button>
             </div>
-            <p className="text-xs text-slate-500 mb-4 font-medium">Rata-rata pemakaian data harian</p>
+            <p className="text-xs text-slate-500 mb-4 font-medium">Pemakaian data per hari</p>
 
             <div className="flex items-end justify-between gap-1.5 sm:gap-2 h-36 px-0.5 sm:px-1">
               {history.map((item, idx) => {

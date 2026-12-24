@@ -980,6 +980,62 @@ class MikroTikSyncService:
         return rate_val
 
 
+    @staticmethod
+    def _update_daily_quota_log(tenant_db: Session, cid: str, today_date, up_b: int, dl_b: int, now_dt=None):
+        """Catat pemakaian kuota harian sebagai selisih (delta) terhadap counter terakhir sebelumnya."""
+        from app.db.models import LogKuotaHarian
+
+        now_ts = now_dt or get_now_wib()
+        up_bytes = max(0, int(up_b or 0))
+        dl_bytes = max(0, int(dl_b or 0))
+        raw_bytes_now = up_bytes + dl_bytes
+
+        harian_rec = tenant_db.query(LogKuotaHarian).filter(
+            LogKuotaHarian.id_pelanggan == cid,
+            LogKuotaHarian.tanggal == today_date
+        ).first()
+
+        if harian_rec:
+            prev_raw = int(harian_rec.last_raw_bytes or 0)
+            delta_bytes = (raw_bytes_now - prev_raw) if raw_bytes_now >= prev_raw else raw_bytes_now
+            delta_gb = round(float(delta_bytes) / (1024 ** 3), 2)
+            harian_rec.pemakaian_gb = round(float(harian_rec.pemakaian_gb or 0) + delta_gb, 2)
+            harian_rec.upload_bytes = up_bytes
+            harian_rec.download_bytes = dl_bytes
+            harian_rec.last_raw_bytes = raw_bytes_now
+            harian_rec.updated_at = now_ts
+            return harian_rec
+
+        prev_rec = (
+            tenant_db.query(LogKuotaHarian)
+            .filter(
+                LogKuotaHarian.id_pelanggan == cid,
+                LogKuotaHarian.tanggal < today_date
+            )
+            .order_by(LogKuotaHarian.tanggal.desc())
+            .first()
+        )
+        if prev_rec and int(prev_rec.last_raw_bytes or 0) > 0:
+            prev_raw = int(prev_rec.last_raw_bytes or 0)
+            delta_bytes = (raw_bytes_now - prev_raw) if raw_bytes_now >= prev_raw else raw_bytes_now
+            daily_gb = round(float(delta_bytes) / (1024 ** 3), 2)
+        else:
+            # Checkpoint awal pelanggan baru agar akumulasi historis bulan berjalan tidak dianggap pemakaian 1 hari
+            daily_gb = 0.0
+
+        harian_rec = LogKuotaHarian(
+            id_pelanggan=cid,
+            tanggal=today_date,
+            pemakaian_gb=daily_gb,
+            upload_bytes=up_bytes,
+            download_bytes=dl_bytes,
+            last_raw_bytes=raw_bytes_now,
+            created_at=now_ts,
+            updated_at=now_ts
+        )
+        tenant_db.add(harian_rec)
+        return harian_rec
+
     @classmethod
     def sync_traffic_quota_to_db(cls, db: Session, kantor: Optional[str] = None) -> Dict[str, Any]:
         """
@@ -1063,33 +1119,14 @@ class MikroTikSyncService:
 
                     synced_cids[cid] = kuota_rec
 
-                    # Sinkronkan juga snapshot riil kuota harian (LogKuotaHarian)
-                    raw_bytes_now = up_b + dl_b
-                    harian_rec = tenant_db.query(LogKuotaHarian).filter(
-                        LogKuotaHarian.id_pelanggan == cid,
-                        LogKuotaHarian.tanggal == today_date
-                    ).first()
-
-                    if harian_rec:
-                        delta_bytes = max(0, raw_bytes_now - (harian_rec.last_raw_bytes or 0)) if raw_bytes_now >= (harian_rec.last_raw_bytes or 0) else raw_bytes_now
-                        harian_rec.upload_bytes = (harian_rec.upload_bytes or 0) + max(0, up_b - (harian_rec.last_raw_bytes or 0) if up_b >= (harian_rec.last_raw_bytes or 0) else up_b)
-                        harian_rec.download_bytes = (harian_rec.download_bytes or 0) + max(0, dl_b - (harian_rec.last_raw_bytes or 0) if dl_b >= (harian_rec.last_raw_bytes or 0) else dl_b)
-                        harian_rec.last_raw_bytes = raw_bytes_now
-                        delta_gb = round(float(delta_bytes) / (1024 ** 3), 2)
-                        harian_rec.pemakaian_gb = round(float(harian_rec.pemakaian_gb or 0) + delta_gb, 2)
-                        harian_rec.updated_at = get_now_wib()
-                    else:
-                        harian_rec = LogKuotaHarian(
-                            id_pelanggan=cid,
-                            tanggal=today_date,
-                            pemakaian_gb=total_gb,
-                            upload_bytes=up_b,
-                            download_bytes=dl_b,
-                            last_raw_bytes=raw_bytes_now,
-                            created_at=get_now_wib(),
-                            updated_at=get_now_wib()
-                        )
-                        tenant_db.add(harian_rec)
+                    # Sinkronkan juga snapshot riil kuota harian (LogKuotaHarian — delta per hari, bukan kumulatif)
+                    cls._update_daily_quota_log(
+                        tenant_db=tenant_db,
+                        cid=cid,
+                        today_date=today_date,
+                        up_b=up_b,
+                        dl_b=dl_b,
+                    )
 
                     # Update queue_name jika belum tersimpan
                     if p and not p.queue_name and q.get("name"):
